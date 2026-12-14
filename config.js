@@ -11,9 +11,10 @@ window.ARJ = {
   C.img = (u, w) => {
     if (!u) return "";
     if (u.startsWith("https://images.unsplash.com/")) return u.split("?")[0] + `?w=${w}&q=72&auto=format&fit=crop`;
+    if (u.startsWith("https://images.pexels.com/")) return u.split("?")[0] + `?auto=compress&cs=tinysrgb&w=${w}`;
     return u;
   };
-  C.srcset = u => u && u.startsWith("https://images.unsplash.com/") ? [480, 800, 1200, 1800].map(w => `${C.img(u, w)} ${w}w`).join(", ") : "";
+  C.srcset = u => u && (u.startsWith("https://images.unsplash.com/") || u.startsWith("https://images.pexels.com/")) ? [480, 800, 1200, 1800].map(w => `${C.img(u, w)} ${w}w`).join(", ") : "";
   C.store = {
     get(k, d) { try { const v = localStorage.getItem("arj_" + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem("arj_" + k, JSON.stringify(v)); } catch (e) {} }
