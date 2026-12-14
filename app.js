@@ -20,7 +20,7 @@ const fabById = id => S.fabs.find(f => f.id === id);
 const colOf = f => S.cols.find(c => c.id === f.collection_id);
 const swStyle = f => f.image_url ? `background-image:url('${esc(C.img(f.image_url, 160))}');background-color:${esc(f.color)}` : `background:${esc(f.color)}`;
 const saveMine = () => { try { localStorage.setItem("arj_mine", JSON.stringify(mine)); } catch (e) { C.toast("مساحة الحفظ ممتلئة، احذف بعض التصاميم القديمة", true); } badge(); };
-const badge = () => { const b = $("#mineN"); b.hidden = !mine.length; b.textContent = mine.length; };
+const badge = () => { const b = $("#mineN"); if (!b) return; b.hidden = !mine.length; b.textContent = mine.length; };
 function dataURLtoBlob(u) { const [h, d] = u.split(","); const bin = atob(d); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: h.match(/:(.*?);/)[1] }); }
 
 /* ---------- data ---------- */
@@ -48,7 +48,7 @@ async function load() {
 }
 function chrome() {
   const n = waNum(); const l = waLink("السلام عليكم، أتواصل معكم من معرض أرجوان هوم الإلكتروني.");
-  $("#fab").href = l; const ft = $("#ftWa"); ft.href = l; ft.textContent = "+" + n;
+  $("#fab").href = l; const hw = $("#hdrWa"); if (hw) hw.href = l; const ft = $("#ftWa"); ft.href = l; ft.textContent = "+" + n;
   if (S.settings.logo_url) $("#logoImg").innerHTML = `<img src="${esc(S.settings.logo_url)}" alt="شعار أرجوان هوم">`;
 }
 
@@ -78,7 +78,7 @@ function item(p) {
   const u = firstImg(p), cat = catOf(p);
   return `<a class="item fade" href="#/p/${encodeURIComponent(p.code)}">
     <div class="ph">${u ? `<img loading="lazy" src="${esc(C.img(u, 1200))}" srcset="${esc(C.srcset(u))}" sizes="(max-width:800px) 100vw, 760px" alt="${esc(p.name)}">` : ""}
-      <span class="tags">${p.is_new ? '<span class="chip gold">جديد</span>' : ""}${p.source === "web" ? '<span class="chip ill">صورة توضيحية</span>' : ""}</span>
+      <span class="tags">${p.source === "web" ? '<span class="chip ill">صورة توضيحية</span>' : ""}</span>
       ${hasMask(p) ? '<span class="try">🎨 جرّب الأقمشة</span>' : ""}</div>
     <div class="cap"><h3>${esc(p.name)}</h3><span class="code">${esc(p.code)}</span></div>
     <div class="muted" style="padding:0 4px">${esc(cat ? cat.name : "")}</div></a>`;
@@ -94,23 +94,17 @@ function home() {
     <img src="${esc(C.img(hero, 1800))}" srcset="${esc(C.srcset(hero))}" sizes="100vw" alt="جلسة من معرض أرجوان هوم" fetchpriority="high">
     <div class="wrap fade"><div class="brand">ARJWAN HOME</div>
       <h1>${esc(S.settings.tagline || "اختر جلستك… وصمّم مساحتك")}</h1>
-      <p>تجوّل بين أطقمنا وجلساتنا بصور كبيرة وواضحة، واختر ما يناسب مساحتك وأرسله لنا.</p>
-      <div class="row"><a class="btn gold" href="#/all">استكشف التصاميم</a><a class="btn ghost" href="${esc(waLink("السلام عليكم، أتواصل معكم من معرض أرجوان هوم الإلكتروني."))}" target="_blank" rel="noopener">تواصل مع المعرض</a></div>
+      <p>اختر التصميم اللي يعجبك وأرسله لنا بضغطة.</p>
+      <a class="btn gold" href="#/all">شاهد التصاميم</a>
     </div>
   </section>
   <section class="sec"><div class="wrap">
-    <div class="sec-h"><div><h2>الأطقم والجلسات</h2><p>اختر نوع الجلسة التي تناسب مساحتك</p></div><a href="#/all">كل التصاميم ←</a></div>
+    <div class="sec-h"><div><h2>اختر نوع الجلسة</h2></div></div>
     <div class="cats">${S.cats.map(c => {
       const ps = S.prods.filter(p => p.category_id === c.id), u = ps.find(firstImg);
       return u ? `<a class="cat fade" href="#/c/${esc(c.slug)}"><img loading="lazy" src="${esc(C.img(firstImg(u), 1200))}" srcset="${esc(C.srcset(firstImg(u)))}" sizes="(max-width:800px) 100vw, 760px" alt=""><div><h3>${esc(c.name)}</h3><span>${ps.length} ${ps.length > 2 && ps.length < 11 ? "تصاميم" : "تصميم"}</span></div></a>` : "";
     }).join("")}</div></div></section>
-  ${featured.length ? block("مختارات المعرض", "تصاميم نرشّحها لك", featured, true) : ""}
-  ${block("أحدث التصاميم", "آخر ما أضفناه إلى المعرض", latest)}
-  <section class="sec" style="background:var(--ink);color:var(--cream)"><div class="wrap" style="display:grid;gap:18px;justify-items:start">
-    <h2 style="font-size:clamp(26px,3.4vw,40px)">كيف تختار جلستك؟</h2>
-    <div class="cats" style="width:100%;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))">
-      ${[["تجوّل", "تصفّح الأقسام وشاهد الأطقم بصور كبيرة."], ["افتح التصميم", "شاهد الطقم كاملاً ومن زوايا مختلفة."], ["احفظه", "اضغط «أعجبني» ليُحفظ في تصاميمك."], ["شاركه معنا", "أرسل الصورة ورقم التصميم عبر واتساب."]].map((s, i) => `<div><div style="font-family:var(--f-d);font-size:30px;color:var(--gold2)">${i + 1}</div><h3 style="font-size:20px;margin:4px 0">${s[0]}</h3><p style="color:var(--stone);margin:0">${s[1]}</p></div>`).join("")}
-    </div><a class="btn gold" href="#/all">ابدأ الآن</a></div></section>`;
+  <div class="wrap" style="text-align:center;padding:10px 18px 60px"><a class="btn gold" href="#/all" style="min-width:240px">شاهد كل التصاميم</a></div>`;
 }
 function block(t, sub, list, alt) {
   return list.length ? `<section class="sec" ${alt ? 'style="background:var(--sand)"' : ""}><div class="wrap"><div class="sec-h"><div><h2>${t}</h2><p>${sub}</p></div><a href="#/all">عرض الكل ←</a></div><div class="gal">${list.map(item).join("")}</div></div></section>` : "";
@@ -123,7 +117,7 @@ function all(r) {
   app.innerHTML = `<section class="sec" style="padding-top:28px"><div class="wrap">
     <div class="sec-h"><div><h2 id="ttl"></h2><p id="cnt"></p></div></div>
     <div class="tabs-row" id="tabs"><a href="#" data-cat="">الكل</a>${S.cats.filter(c => S.prods.some(p => p.category_id === c.id)).map(c => `<a href="#" data-cat="${esc(c.slug)}">${esc(c.name)}</a>`).join("")}</div>
-    <input class="in" id="q" type="search" placeholder="ابحث باسم التصميم أو رقمه (مثل AH-019)" value="${esc(st.q)}" style="margin-bottom:22px;max-width:520px" aria-label="بحث">
+    <input id="q" type="hidden" value="${esc(st.q)}">
     <div class="gal" id="res"></div></div></section>`;
   let cat = st.cat;
   const draw = () => {
@@ -154,7 +148,7 @@ function product(r) {
   const cat = catOf(p), imgs = p.images || [], F = fabricsFor(p);
   V = { p, idx: 0, fabric: null, tried: [], scenes: {}, F };
   app.innerHTML = `<div class="wrap">
-    <div class="muted" style="padding-top:16px"><a href="#/">الرئيسية</a> / ${cat ? `<a href="#/c/${esc(cat.slug)}">${esc(cat.name)}</a> / ` : ""}<span dir="ltr">${esc(p.code)}</span></div>
+    <div style="padding-top:12px"><a href="${cat ? "#/c/" + esc(cat.slug) : "#/all"}" class="muted" style="text-decoration:none">→ رجوع</a></div>
     <div class="pv">
       <div>
         <div class="stage" id="stage">
@@ -168,15 +162,13 @@ function product(r) {
       </div>
       <div class="info fade">
         <span class="code">${esc(p.code)}</span>
-        <div class="row" style="margin-top:6px">${cat ? `<span class="chip">${esc(cat.name)}</span>` : ""}${p.is_new ? '<span class="chip gold">جديد</span>' : ""}</div>
         <h1>${esc(p.name)}</h1>
         <p class="desc">${esc(p.description || "")}</p>
         ${FABRIC_ON ? '<div class="fabbox" id="fabbox"></div>' : ""}
         <div class="acts">
-          ${FABRIC_ON ? '<button class="btn gold wide" id="tryB">🎨 تجربة الأقمشة</button>' : ""}
-          <button class="btn ghost" id="likeB">♡ أعجبني هذا التصميم</button>
-          <button class="btn wa" id="shareB">شارك عبر واتساب</button>
+          <button class="btn wa wide" id="pickB" style="min-height:56px;font-size:18px">أبي هذا التصميم — أرسله على واتساب</button>
         </div>
+        <p class="muted" style="margin-top:10px">نفصّله لك بالمقاس والقماش واللون اللي تختاره.</p>
         ${p.source === "web" ? '<div class="note">صورة توضيحية لفكرة التصميم من الإنترنت، والتنفيذ يتم بالتنسيق مع المعرض.</div>' : ""}
       </div>
     </div>
@@ -192,8 +184,7 @@ function product(r) {
   let st; slides.addEventListener("scroll", () => { clearTimeout(st); st = setTimeout(() => { const i = cur(); if (i !== V.idx) { V.idx = i; document.querySelectorAll(".thumbs button").forEach((b, j) => b.classList.toggle("on", i === j)); document.querySelectorAll(".dots i").forEach((b, j) => b.classList.toggle("on", i === j)); fabBox(); if (V.fabric) apply(V.fabric, true); } }, 80); }, { passive: true });
   document.querySelectorAll(".thumbs button").forEach(b => b.onclick = () => go(+b.dataset.t));
   if ($("#tryB")) $("#tryB").onclick = openSheet;
-  $("#likeB").onclick = like;
-  $("#shareB").onclick = share;
+  $("#pickB").onclick = pick;
   const kh = e => { if (!document.body.contains(slides)) return removeEventListener("keydown", kh); if (e.key === "ArrowLeft") go(cur() + 1); if (e.key === "ArrowRight") go(cur() - 1); };
   addEventListener("keydown", kh);
   fabBox();
@@ -293,6 +284,20 @@ function share() {
   shareDesign({ code: V.p.code, name: V.p.name, fabric: fabInfo(V.fabric), img });
 }
 
+function pick() {
+  const img = snapshot();
+  const d = { code: V.p.code, name: V.p.name, fabric: null, img };
+  const text = [`السلام عليكم، أبي هذا التصميم من أرجوان هوم:`, `${d.name} — رقم ${d.code}`, `${baseUrl()}#/p/${encodeURIComponent(d.code)}`].join("\n");
+  (async () => {
+    try {
+      if (img && navigator.canShare) {
+        const file = new File([dataURLtoBlob(img)], `ARJWAN-${d.code}.jpg`, { type: "image/jpeg" });
+        if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
+      }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    location.href = waLink(text);
+  })();
+}
 /* ---------- my designs ---------- */
 function minePage() {
   app.innerHTML = `<section class="sec" style="padding-top:28px"><div class="wrap">
