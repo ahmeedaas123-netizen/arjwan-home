@@ -1,7 +1,7 @@
 {
 const C = window.ARJ, sb = C.sb, esc = C.esc, $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const root = $("#root");
-const A = { tab: "products", cats: [], prods: [], orders: [], settings: {} };
+const A = { tab: "products", cats: [], prods: [], cols: [], fabs: [], links: [], settings: {} };
 
 /* ---------- helpers ---------- */
 function dialog(html, onMount) {
@@ -17,14 +17,14 @@ function confirmBox(msg, yes = "تأكيد", danger = true) {
 const fail = (e, msg) => { console.error(e); C.toast(msg || ("حدث خطأ: " + (e.message || e)), true); };
 const slugify = s => (s || "").trim().toLowerCase().replace(/[^\w؀-ۿ]+/g, "-").replace(/^-|-$/g, "") || "cat-" + Date.now().toString(36);
 
-async function compress(file, max = 1800) {
+async function compress(file, max = 2400) {
   const bmp = await createImageBitmap(file).catch(() => null);
   if (!bmp) throw new Error("ملف صورة غير مدعوم");
   const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
   cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
-  const blob = await new Promise(r => cv.toBlob(r, "image/webp", 0.84));
-  return blob && blob.type === "image/webp" ? blob : await new Promise(r => cv.toBlob(r, "image/jpeg", 0.85));
+  const blob = await new Promise(r => cv.toBlob(r, "image/webp", 0.9));
+  return blob && blob.type === "image/webp" ? blob : await new Promise(r => cv.toBlob(r, "image/jpeg", 0.9));
 }
 async function upload(file, folder = "models") {
   const blob = await compress(file);
@@ -59,27 +59,38 @@ function login(msg) {
   };
 }
 
-/* ---------- data ---------- */
-async function loadAll() {
-  const [c, p, o, s] = await Promise.all([
-    sb.from("categories").select("*").order("sort"),
-    sb.from("products").select("*").order("sort").order("created_at"),
-    sb.from("orders").select("*").order("created_at", { ascending: false }).limit(500),
-    sb.from("settings").select("*")
-  ]);
-  if (c.error || p.error || o.error) return fail(c.error || p.error || o.error, "تعذّر تحميل البيانات");
-  A.cats = c.data; A.prods = p.data; A.orders = o.data; A.settings = {}; (s.data || []).forEach(r => A.settings[r.key] = r.value);
-  try { sessionStorage.removeItem("arj_data"); } catch (e) {}
+async function uploadBlob(blob, folder) {
+  const ext = blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg";
+  const path = `${folder}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const { error } = await sb.storage.from(C.bucket).upload(path, blob, { contentType: blob.type, cacheControl: "31536000" });
+  if (error) throw error;
+  return sb.storage.from(C.bucket).getPublicUrl(path).data.publicUrl;
 }
 
+/* ---------- data ---------- */
+async function loadAll() {
+  const [c, p, s, fc, fb, pc] = await Promise.all([
+    sb.from("categories").select("*").order("sort"),
+    sb.from("products").select("*").order("sort").order("created_at"),
+    sb.from("settings").select("*"),
+    sb.from("fabric_collections").select("*").order("sort"),
+    sb.from("fabrics").select("*").order("sort").order("code"),
+    sb.from("product_collections").select("*")
+  ]);
+  const er = [c, p, s, fc, fb, pc].find(x => x.error); if (er) return fail(er.error, "تعذّر تحميل البيانات");
+  A.cats = c.data; A.prods = p.data; A.cols = fc.data; A.fabs = fb.data; A.links = pc.data;
+  A.settings = {}; (s.data || []).forEach(r => A.settings[r.key] = r.value);
+  try { sessionStorage.removeItem("arj_data2"); } catch (e) {}
+}
 function shell() {
-  const newN = A.orders.filter(o => o.status === "جديد").length;
-  root.innerHTML = `<div class="bar"><div class="wrap"><b>ARJWAN HOME</b><a class="btn sm" href="./" target="_blank">عرض الكتالوج</a><button class="btn sm" id="out">خروج</button></div></div>
-  <div class="wrap"><div class="tabs">${[["products", `الموديلات (${A.prods.length})`], ["orders", `الطلبات${newN ? ` (${newN} جديد)` : ""}`], ["cats", "الأقسام"], ["settings", "الإعدادات"]].map(([k, l]) => `<button data-tab="${k}" class="${A.tab === k ? "on" : ""}">${l}</button>`).join("")}</div><div id="pane"></div></div>`;
+  const pend = A.prods.filter(p => p.source === "web" && !p.approved).length;
+  root.innerHTML = `<div class="bar"><div class="wrap"><b>ARJWAN HOME</b><a class="btn sm" href="./" target="_blank">عرض المعرض</a><button class="btn sm" id="out">خروج</button></div></div>
+  <div class="wrap"><div class="tabs">${[["products", `التصاميم (${A.prods.length})`], ["fabrics", `الأقمشة (${A.fabs.length})`], ["review", `مراجعة صور الإنترنت${pend ? ` (${pend})` : ""}`], ["cats", "الأقسام"], ["settings", "الإعدادات"]].map(([k, l]) => `<button data-tab="${k}" class="${A.tab === k ? "on" : ""}">${l}</button>`).join("")}</div><div id="pane"></div></div>`;
   $("#out").onclick = async () => { await sb.auth.signOut(); login(); };
   $$("[data-tab]").forEach(b => b.onclick = () => { A.tab = b.dataset.tab; shell(); });
-  ({ products, orders, cats, settings })[A.tab]();
+  ({ products, fabrics, review, cats, settings })[A.tab]();
 }
+const colName = id => (A.cols.find(c => c.id === id) || {}).name || "";
 
 /* ---------- products ---------- */
 let pf = { q: "", cat: "", vis: "" };
@@ -87,21 +98,22 @@ function products() {
   $("#pane").innerHTML = `<div class="panel">
     <div class="tools"><input class="in" id="pq" placeholder="بحث بالاسم أو الرقم" value="${esc(pf.q)}">
       <select class="in" id="pc"><option value="">كل الأقسام</option>${A.cats.map(c => `<option value="${c.id}" ${pf.cat == c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}<option value="none" ${pf.cat === "none" ? "selected" : ""}>بدون قسم</option></select>
-      <select class="in" id="pv"><option value="">الكل</option><option value="1" ${pf.vis === "1" ? "selected" : ""}>الظاهرة</option><option value="0" ${pf.vis === "0" ? "selected" : ""}>المخفية</option><option value="ill" ${pf.vis === "ill" ? "selected" : ""}>صور توضيحية</option></select>
-      <button class="btn gold" id="add">+ موديل جديد</button></div>
+      <select class="in" id="pv"><option value="">الكل</option><option value="own" ${pf.vis === "own" ? "selected" : ""}>صور المعرض</option><option value="web" ${pf.vis === "web" ? "selected" : ""}>صور الإنترنت</option><option value="0" ${pf.vis === "0" ? "selected" : ""}>المخفية</option><option value="nomask" ${pf.vis === "nomask" ? "selected" : ""}>غير مجهّزة للأقمشة</option></select>
+      <button class="btn gold" id="add">+ تصميم جديد</button></div>
     <div class="plist" id="pl"></div></div>`;
   const draw = () => {
     pf = { q: $("#pq").value.trim().toLowerCase(), cat: $("#pc").value, vis: $("#pv").value };
     const list = A.prods.filter(p => (!pf.q || (p.name + " " + p.code).toLowerCase().includes(pf.q)) && (!pf.cat || (pf.cat === "none" ? !p.category_id : p.category_id == pf.cat))
-      && (!pf.vis || (pf.vis === "ill" ? p.illustrative : String(+p.visible) === pf.vis)));
+      && (!pf.vis || (pf.vis === "0" ? !p.visible : pf.vis === "nomask" ? !(p.images || []).some(i => i.mask) : p.source === pf.vis)));
     $("#pl").innerHTML = list.length ? list.map(p => {
-      const cat = A.cats.find(c => c.id === p.category_id), u = p.images && p.images[0] && p.images[0].url;
+      const cat = A.cats.find(c => c.id === p.category_id), u = p.images && p.images[0] && p.images[0].url, mk = (p.images || []).filter(i => i.mask).length;
       return `<div class="pr ${p.visible ? "" : "hid"}">${u ? `<img src="${esc(C.img(u, 200))}" alt="" loading="lazy">` : '<div class="noimg"></div>'}
         <div><b>${esc(p.name)}</b> <span class="muted" dir="ltr">${esc(p.code)}</span><div class="row" style="gap:6px;margin-top:4px">
-        <span class="chip">${esc(cat ? cat.name : "بدون قسم")}</span>${p.visible ? "" : '<span class="chip dark">مخفي</span>'}${p.is_new ? '<span class="chip gold">جديد</span>' : ""}${p.featured ? '<span class="chip">مميز</span>' : ""}${p.illustrative ? '<span class="chip">صورة توضيحية</span>' : ""}<span class="muted">👁 ${p.views}</span></div></div>
+        <span class="chip">${esc(cat ? cat.name : "بدون قسم")}</span>${p.visible ? "" : '<span class="chip dark">مخفي</span>'}${p.source === "web" ? `<span class="chip">${p.approved ? "إنترنت ✓ معتمد" : "إنترنت — بانتظار المراجعة"}</span>` : ""}
+        <span class="chip ${mk ? "gold" : ""}">${mk ? `🎨 جاهز للأقمشة (${mk})` : "غير مجهّز للأقمشة"}</span><span class="muted">👁 ${p.views}</span></div></div>
         <div class="acts"><button class="btn ghost sm" data-up="${p.id}" aria-label="تقديم">▲</button><button class="btn ghost sm" data-dn="${p.id}" aria-label="تأخير">▼</button>
         <button class="btn ghost sm" data-vis="${p.id}">${p.visible ? "إخفاء" : "إظهار"}</button><button class="btn sm" data-ed="${p.id}">تعديل</button><button class="btn ghost sm" data-rm="${p.id}" style="color:var(--bad)">حذف</button></div></div>`;
-    }).join("") : '<div class="muted" style="padding:20px;text-align:center">لا توجد موديلات</div>';
+    }).join("") : '<div class="muted" style="padding:20px;text-align:center">لا توجد تصاميم</div>';
   };
   let t; $("#pq").oninput = () => { clearTimeout(t); t = setTimeout(draw, 150); }; $("#pc").onchange = draw; $("#pv").onchange = draw;
   $("#add").onclick = () => editor(null);
@@ -109,8 +121,8 @@ function products() {
     const b = e.target.closest("button"); if (!b) return;
     const id = b.dataset.ed || b.dataset.vis || b.dataset.rm || b.dataset.up || b.dataset.dn; const p = A.prods.find(x => x.id === id); if (!p) return;
     if (b.dataset.ed) editor(p);
-    if (b.dataset.vis) { const { error } = await sb.from("products").update({ visible: !p.visible }).eq("id", id); if (error) return fail(error); p.visible = !p.visible; draw(); C.toast(p.visible ? "أصبح ظاهراً للعملاء" : "أُخفي عن العملاء"); }
-    if (b.dataset.rm) { if (!(await confirmBox(`حذف الموديل «${p.name}» نهائياً؟`, "حذف"))) return; const { error } = await sb.from("products").delete().eq("id", id); if (error) return fail(error); A.prods = A.prods.filter(x => x.id !== id); draw(); C.toast("تم الحذف"); }
+    if (b.dataset.vis) { const { error } = await sb.from("products").update({ visible: !p.visible }).eq("id", id); if (error) return fail(error); p.visible = !p.visible; draw(); }
+    if (b.dataset.rm) { if (!(await confirmBox(`حذف التصميم «${p.name}» نهائياً؟`, "حذف"))) return; const { error } = await sb.from("products").delete().eq("id", id); if (error) return fail(error); A.prods = A.prods.filter(x => x.id !== id); draw(); C.toast("تم الحذف"); }
     if (b.dataset.up || b.dataset.dn) await move(p, b.dataset.up ? -1 : 1, draw);
   };
   draw();
@@ -119,67 +131,61 @@ async function move(p, dir, draw) {
   A.prods.sort((a, b) => a.sort - b.sort || new Date(a.created_at) - new Date(b.created_at));
   const i = A.prods.indexOf(p), j = i + dir; if (j < 0 || j >= A.prods.length) return;
   [A.prods[i], A.prods[j]] = [A.prods[j], A.prods[i]];
-  const changes = []; A.prods.forEach((x, k) => { if (x.sort !== k + 1) { x.sort = k + 1; changes.push(x); } });
-  const res = await Promise.all(changes.map(x => sb.from("products").update({ sort: x.sort }).eq("id", x.id)));
-  const er = res.find(r => r.error); if (er) return fail(er.error);
-  draw();
+  const ch = []; A.prods.forEach((x, k) => { if (x.sort !== k + 1) { x.sort = k + 1; ch.push(x); } });
+  const res = await Promise.all(ch.map(x => sb.from("products").update({ sort: x.sort }).eq("id", x.id)));
+  const er = res.find(r => r.error); if (er) return fail(er.error); draw();
 }
-function nextCode() {
-  const n = Math.max(0, ...A.prods.map(p => +(/^AH-(\d+)$/.exec(p.code) || [0, 0])[1]));
-  return "AH-" + String(n + 1).padStart(3, "0");
-}
+function nextCode() { const n = Math.max(0, ...A.prods.map(p => +(/^AH-(\d+)$/.exec(p.code) || [0, 0])[1])); return "AH-" + String(n + 1).padStart(3, "0"); }
 function editor(p) {
   const isNew = !p;
-  const d = p ? JSON.parse(JSON.stringify(p)) : { code: nextCode(), name: "", category_id: A.cats[0] && A.cats[0].id, description: "", fabric: "", colors: [], sizes: "", materials: "", price: null, show_price: false, is_new: true, featured: false, visible: true, illustrative: false, tone: "", images: [], sort: (Math.max(0, ...A.prods.map(x => x.sort)) + 1) };
-  const { m, close } = dialog(`<h3>${isNew ? "موديل جديد" : "تعديل الموديل"}</h3>
+  const d = p ? JSON.parse(JSON.stringify(p)) : { code: nextCode(), name: "", category_id: A.cats[0] && A.cats[0].id, description: "", tone: "", is_new: true, featured: false, visible: true, source: "own", approved: true, images: [], sort: Math.max(0, ...A.prods.map(x => x.sort)) + 1 };
+  const linked = new Set(p ? A.links.filter(l => l.product_id === p.id).map(l => l.collection_id) : []);
+  const { m, close } = dialog(`<h3>${isNew ? "تصميم جديد" : "تعديل التصميم"}</h3>
     <form class="ed" id="ef" novalidate>
       <label class="f">رقم الموديل *<input class="in" name="code" required maxlength="30" dir="ltr" value="${esc(d.code)}"></label>
-      <label class="f">اسم الموديل *<input class="in" name="name" required maxlength="120" value="${esc(d.name)}"></label>
+      <label class="f">الاسم *<input class="in" name="name" required maxlength="120" value="${esc(d.name)}"></label>
       <label class="f">القسم<select class="in" name="category_id"><option value="">بدون قسم</option>${A.cats.map(c => `<option value="${c.id}" ${d.category_id === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
-      <label class="f">اللون الظاهر (للفلترة)<input class="in" name="tone" maxlength="40" value="${esc(d.tone || "")}" placeholder="مثل: بيج"></label>
-      <label class="f full">الوصف<textarea class="in" name="description" maxlength="2000">${esc(d.description || "")}</textarea></label>
-      <label class="f">نوع القماش<input class="in" name="fabric" maxlength="200" value="${esc(d.fabric || "")}" placeholder="اتركه فارغاً إن لم يُحدَّد"></label>
-      <label class="f">الألوان المتاحة (افصل بفاصلة)<input class="in" name="colors" maxlength="400" value="${esc((d.colors || []).join("، "))}" placeholder="بيج، رمادي، كحلي"></label>
-      <label class="f">المقاسات<input class="in" name="sizes" maxlength="300" value="${esc(d.sizes || "")}" placeholder="مثل: 3+2+1 / 320×220 سم"></label>
-      <label class="f">الخامات والتشطيب<input class="in" name="materials" maxlength="300" value="${esc(d.materials || "")}"></label>
-      <label class="f">السعر (ر.س)<input class="in" name="price" type="number" min="0" step="1" inputmode="numeric" value="${d.price ?? ""}"></label>
+      <label class="f">اللون الأصلي (وصف)<input class="in" name="tone" maxlength="40" value="${esc(d.tone || "")}" placeholder="مثل: بيج"></label>
+      <label class="f full">وصف مختصر<textarea class="in" name="description" maxlength="1000">${esc(d.description || "")}</textarea></label>
+      <label class="f">مصدر الصور<select class="in" name="source"><option value="own" ${d.source === "own" ? "selected" : ""}>صور المعرض</option><option value="web" ${d.source === "web" ? "selected" : ""}>صورة من الإنترنت (توضيحية)</option></select></label>
       <label class="f">الترتيب<input class="in" name="sort" type="number" step="1" value="${d.sort}"></label>
       <div class="full checks">
-        <label><input type="checkbox" name="show_price" ${d.show_price ? "checked" : ""}> إظهار السعر للعملاء</label>
-        <label><input type="checkbox" name="visible" ${d.visible ? "checked" : ""}> ظاهر في الكتالوج</label>
+        <label><input type="checkbox" name="visible" ${d.visible ? "checked" : ""}> ظاهر في المعرض</label>
+        <label><input type="checkbox" name="approved" ${d.approved ? "checked" : ""}> معتمد للعرض</label>
         <label><input type="checkbox" name="is_new" ${d.is_new ? "checked" : ""}> جديد</label>
-        <label><input type="checkbox" name="featured" ${d.featured ? "checked" : ""}> مميز</label>
-        <label><input type="checkbox" name="illustrative" ${d.illustrative ? "checked" : ""}> الصور توضيحية (ليست للموديل الفعلي)</label>
+        <label><input type="checkbox" name="featured" ${d.featured ? "checked" : ""}> من المختارات</label>
       </div>
-      <div class="full"><div class="f" style="margin-bottom:8px">الصور (الأولى هي الصورة الرئيسية)</div><div class="imgs" id="ims"></div>
-        <div class="drop" id="drop" style="margin-top:10px">اسحب الصور هنا أو اضغط لاختيارها (تُضغط تلقائياً لسرعة الفتح)<input type="file" id="fi" accept="image/*" multiple hidden></div>
+      <div class="full"><div class="f" style="margin-bottom:6px">مجموعات الأقمشة المتاحة لهذا التصميم <span class="muted">(إن لم تختر شيئاً تظهر كل المجموعات)</span></div>
+        <div class="checks">${A.cols.map(c => `<label><input type="checkbox" name="col" value="${c.id}" ${linked.has(c.id) ? "checked" : ""}> ${esc(c.name)}</label>`).join("") || '<span class="muted">لا توجد مجموعات أقمشة بعد</span>'}</div></div>
+      <div class="full"><div class="f" style="margin-bottom:8px">الصور (الأولى هي الرئيسية — اضغط 🎨 لتحديد مناطق القماش في الصورة)</div><div class="imgs" id="ims"></div>
+        <div class="drop" id="drop" style="margin-top:10px">اسحب الصور هنا أو اضغط لاختيارها (تُحفظ بجودة عالية)<input type="file" id="fi" accept="image/*" multiple hidden></div>
         <div class="row" style="margin-top:8px"><input class="in" id="iu" placeholder="أو الصق رابط صورة https://…" dir="ltr" style="flex:1"><button type="button" class="btn ghost sm" id="iadd">إضافة الرابط</button></div></div>
       <div class="err full" id="ee"></div>
       <div class="full row" style="justify-content:flex-end"><button type="button" class="btn ghost" id="ec">إلغاء</button><button class="btn gold" type="submit" id="es">حفظ</button></div>
     </form>`);
   $(".box", m).classList.add("lg");
   const drawImgs = () => {
-    $("#ims", m).innerHTML = d.images.map((im, i) => `<div class="im"><img src="${esc(C.img(im.url, 300))}" alt="">${i === 0 ? '<span class="chip gold first">رئيسية</span>' : ""}<div class="c">
-      <button type="button" data-l="${i}" aria-label="تقديم">→</button><button type="button" data-r="${i}" aria-label="تأخير">←</button><button type="button" data-x="${i}" aria-label="حذف">✕</button></div></div>`).join("") || '<div class="muted">لا توجد صور بعد</div>';
+    $("#ims", m).innerHTML = d.images.map((im, i) => `<div class="im"><img src="${esc(C.img(im.url, 300))}" alt="">${i === 0 ? '<span class="chip gold first">رئيسية</span>' : ""}${im.mask ? '<span class="chip dark" style="position:absolute;top:4px;inset-inline-end:4px">🎨 جاهزة</span>' : ""}<div class="c">
+      <button type="button" data-l="${i}" aria-label="تقديم">→</button><button type="button" data-k="${i}" aria-label="تحديد القماش" title="تحديد مناطق القماش">🎨</button><button type="button" data-r="${i}" aria-label="تأخير">←</button><button type="button" data-x="${i}" aria-label="حذف">✕</button></div></div>`).join("") || '<div class="muted">لا توجد صور بعد</div>';
   };
   drawImgs();
   $("#ims", m).onclick = e => {
     const b = e.target.closest("button"); if (!b) return;
     const sw = (i, j) => { if (j < 0 || j >= d.images.length) return; [d.images[i], d.images[j]] = [d.images[j], d.images[i]]; };
     if (b.dataset.l) sw(+b.dataset.l, +b.dataset.l - 1); if (b.dataset.r) sw(+b.dataset.r, +b.dataset.r + 1); if (b.dataset.x) d.images.splice(+b.dataset.x, 1);
+    if (b.dataset.k) {
+      const im = d.images[+b.dataset.k];
+      window.MaskEditor.open({ photoUrl: C.img(im.url, 1600), maskUrl: im.mask, upload: blob => uploadBlob(blob, "masks"), onSaved: url => { im.mask = url; drawImgs(); C.toast("حُفظ تحديد القماش — اضغط «حفظ» لحفظ التصميم"); } });
+      return;
+    }
     drawImgs();
   };
   const addFiles = async files => {
     const dz = $("#drop", m); const n = files.length; let k = 0;
-    for (const f of files) {
-      if (!f.type.startsWith("image/")) continue;
-      dz.textContent = `جارٍ رفع الصور… ${++k}/${n}`;
-      try { d.images.push({ url: await upload(f), source: "upload" }); drawImgs(); } catch (e) { fail(e, "تعذّر رفع صورة: " + (e.message || "")); }
-    }
-    dz.innerHTML = 'اسحب الصور هنا أو اضغط لاختيارها<input type="file" id="fi" accept="image/*" multiple hidden>'; bindFi();
+    for (const f of files) { if (!f.type.startsWith("image/")) continue; dz.firstChild.textContent = `جارٍ رفع الصور… ${++k}/${n}`; try { d.images.push({ url: await upload(f), source: "upload" }); drawImgs(); } catch (e) { fail(e, "تعذّر رفع صورة: " + (e.message || "")); } }
+    dz.firstChild.textContent = "اسحب الصور هنا أو اضغط لاختيارها (تُحفظ بجودة عالية)";
   };
-  const bindFi = () => { $("#fi", m).onchange = e => addFiles([...e.target.files]); };
-  bindFi();
+  $("#fi", m).onchange = e => addFiles([...e.target.files]);
   const dz = $("#drop", m);
   dz.onclick = e => { if (e.target === dz) $("#fi", m).click(); };
   dz.ondragover = e => { e.preventDefault(); dz.classList.add("over"); }; dz.ondragleave = () => dz.classList.remove("over");
@@ -188,63 +194,125 @@ function editor(p) {
   $("#ec", m).onclick = close;
   $("#ef", m).onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target), g = k => (f.get(k) || "").toString().trim();
-    const row = {
-      code: g("code").toUpperCase(), name: g("name"), category_id: g("category_id") ? +g("category_id") : null, tone: g("tone") || null,
-      description: g("description") || null, fabric: g("fabric") || null, colors: g("colors").split(/[،,]/).map(s => s.trim()).filter(Boolean),
-      sizes: g("sizes") || null, materials: g("materials") || null, price: g("price") === "" ? null : Math.max(0, +g("price")), sort: +g("sort") || 0,
-      show_price: !!f.get("show_price"), visible: !!f.get("visible"), is_new: !!f.get("is_new"), featured: !!f.get("featured"), illustrative: !!f.get("illustrative"), images: d.images
-    };
+    const row = { code: g("code").toUpperCase(), name: g("name"), category_id: g("category_id") ? +g("category_id") : null, tone: g("tone") || null, description: g("description") || null,
+      source: g("source"), sort: +g("sort") || 0, visible: !!f.get("visible"), approved: !!f.get("approved"), is_new: !!f.get("is_new"), featured: !!f.get("featured"), illustrative: g("source") === "web", images: d.images };
     const ee = $("#ee", m);
     if (!row.code || !row.name) { ee.textContent = "رقم الموديل واسمه مطلوبان"; return; }
-    if (row.show_price && row.price == null) { ee.textContent = "أدخل السعر أو ألغِ خيار إظهار السعر"; return; }
-    if (row.visible && !row.images.length) { ee.textContent = "أضف صورة واحدة على الأقل قبل إظهار الموديل"; return; }
+    if (row.visible && !row.images.length) { ee.textContent = "أضف صورة واحدة على الأقل قبل إظهار التصميم"; return; }
     const b = $("#es", m); b.disabled = true; b.textContent = "جارٍ الحفظ…";
-    const q = isNew ? sb.from("products").insert(row).select().single() : sb.from("products").update(row).eq("id", p.id).select().single();
-    const { data, error } = await q; b.disabled = false; b.textContent = "حفظ";
-    if (error) { ee.textContent = error.code === "23505" ? "رقم الموديل مستخدم لموديل آخر" : "تعذّر الحفظ: " + error.message; return; }
+    const { data, error } = await (isNew ? sb.from("products").insert(row).select().single() : sb.from("products").update(row).eq("id", p.id).select().single());
+    if (error) { b.disabled = false; b.textContent = "حفظ"; ee.textContent = error.code === "23505" ? "رقم الموديل مستخدم لتصميم آخر" : "تعذّر الحفظ: " + error.message; return; }
+    const want = f.getAll("col").map(Number);
+    await sb.from("product_collections").delete().eq("product_id", data.id);
+    if (want.length) { const r2 = await sb.from("product_collections").insert(want.map(c => ({ product_id: data.id, collection_id: c }))); if (r2.error) fail(r2.error); }
+    A.links = A.links.filter(l => l.product_id !== data.id).concat(want.map(c => ({ product_id: data.id, collection_id: c })));
     if (isNew) A.prods.push(data); else Object.assign(p, data);
     A.prods.sort((a, b) => a.sort - b.sort); close(); C.toast("تم الحفظ ✓"); products();
   };
 }
 
-/* ---------- orders ---------- */
-const STATUSES = ["جديد", "قيد المتابعة", "تم التواصل", "مكتمل", "ملغي"];
-let of = "";
-function orders() {
-  const list = A.orders.filter(o => !of || o.status === of);
+/* ---------- fabrics ---------- */
+let fcSel = null;
+function fabrics() {
+  if (!fcSel || !A.cols.some(c => c.id === fcSel)) fcSel = A.cols[0] && A.cols[0].id;
+  const col = A.cols.find(c => c.id === fcSel), list = A.fabs.filter(f => f.collection_id === fcSel);
   $("#pane").innerHTML = `<div class="panel">
-    <div class="stats">${STATUSES.map(s => `<div><b>${A.orders.filter(o => o.status === s).length}</b>${s}</div>`).join("")}</div>
-    <div class="row" style="margin-bottom:14px"><select class="in" id="of" style="max-width:220px"><option value="">كل الطلبات</option>${STATUSES.map(s => `<option ${of === s ? "selected" : ""}>${s}</option>`).join("")}</select>
-    <button class="btn ghost sm" id="rf">تحديث</button><button class="btn ghost sm" id="csv">تصدير CSV (Excel)</button></div>
-    ${list.length ? list.map(o => `<div class="ord" data-o="${o.id}">
-      <div class="row" style="justify-content:space-between"><div><b>${esc(o.customer_name)}</b> · <a dir="ltr" href="https://wa.me/${esc(o.phone)}" target="_blank" rel="noopener">+${esc(o.phone)}</a>${o.city ? ` · ${esc(o.city)}` : ""}</div>
-      <div class="row"><span class="muted" dir="ltr">#${esc(o.ref)}</span><span class="muted">${esc(C.fmtDate(o.created_at))}</span><span class="st ${o.status === "جديد" ? "new" : ""}">${esc(o.status)}</span></div></div>
-      <div class="its">${(o.items || []).map(it => `<div>${it.image ? `<img src="${esc(C.img(it.image, 300))}" alt="" loading="lazy">` : ""}<b dir="ltr">${esc(it.code)}</b> ${esc(it.name)}<br>${it.color ? "اللون: " + esc(it.color) + "<br>" : ""}${it.fabric ? "القماش: " + esc(it.fabric) + "<br>" : ""}${it.size ? "المقاس: " + esc(it.size) + "<br>" : ""}${it.note ? "ملاحظة: " + esc(it.note) : ""}</div>`).join("")}</div>
-      ${o.notes ? `<div style="white-space:pre-wrap;margin-bottom:8px"><span class="muted">ملاحظات العميل:</span> ${esc(o.notes)}</div>` : ""}
-      <div class="row"><select class="in" data-st style="max-width:180px">${STATUSES.map(s => `<option ${o.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>
-      <input class="in" data-note placeholder="ملاحظة داخلية" value="${esc(o.admin_note || "")}" style="flex:1;min-width:180px"><button class="btn sm" data-save>حفظ</button>
-      <a class="btn wa sm" target="_blank" rel="noopener" href="https://wa.me/${esc(o.phone)}?text=${encodeURIComponent(`مرحباً ${o.customer_name}، معك أرجوان هوم بخصوص طلبك رقم ${o.ref}.`)}">مراسلة العميل</a>
-      <button class="btn ghost sm" data-del style="color:var(--bad)">حذف</button></div></div>`).join("") : '<div class="muted" style="padding:20px;text-align:center">لا توجد طلبات بعد</div>'}
+    <div class="row" style="margin-bottom:12px"><b style="margin-inline-end:auto">مجموعات الأقمشة (الكتالوجات)</b><button class="btn gold sm" id="ncol">+ مجموعة جديدة</button></div>
+    <div class="tabs" style="padding-top:0">${A.cols.map(c => `<button data-c="${c.id}" class="${c.id === fcSel ? "on" : ""}">${esc(c.name)} (${A.fabs.filter(f => f.collection_id === c.id).length})${c.visible ? "" : " — مخفية"}</button>`).join("") || '<span class="muted">أضف أول مجموعة أقمشة (مثلاً اسم الكتالوج أو الشركة).</span>'}</div>
+    ${col ? `<div class="row" style="margin:6px 0 14px"><span class="muted" style="margin-inline-end:auto">${esc(col.supplier || "")}</span><button class="btn ghost sm" id="ecol">تعديل المجموعة</button><button class="btn ghost sm" id="vcol">${col.visible ? "إخفاء" : "إظهار"}</button><button class="btn ghost sm" id="dcol" style="color:var(--bad)">حذف المجموعة</button></div>
+    <div class="drop" id="fdrop">ارفع صور العينات هنا (اسم الملف يصبح رقم العينة) — يُستخرج لون كل عينة تلقائياً<input type="file" id="ffi" accept="image/*" multiple hidden></div>
+    <div class="row" style="margin:10px 0 16px"><button class="btn ghost sm" id="nfab">+ عينة بلون فقط (بدون صورة)</button></div>
+    <div class="imgs" id="fl" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${list.map(f => `<div style="border:1px solid var(--line);border-radius:12px;padding:8px;${f.visible ? "" : "opacity:.5"}">
+      <div style="aspect-ratio:1;border-radius:8px;${f.image_url ? `background:url('${esc(C.img(f.image_url, 300))}') center/cover` : `background:${esc(f.color)}`}"></div>
+      <div class="row" style="gap:6px;margin-top:6px"><span style="width:18px;height:18px;border-radius:50%;background:${esc(f.color)};border:1px solid var(--line)"></span><b dir="ltr">${esc(f.code)}</b></div>
+      <div class="muted" style="min-height:1.5em">${esc(f.name || "")}</div>
+      <div class="row" style="gap:4px"><button class="btn ghost sm" data-fe="${f.id}">تعديل</button><button class="btn ghost sm" data-fd="${f.id}" style="color:var(--bad)">حذف</button></div></div>`).join("")}</div>` : ""}
   </div>`;
-  $("#of").onchange = e => { of = e.target.value; orders(); };
-  $("#rf").onclick = async () => { await loadAll(); shell(); C.toast("تم التحديث"); };
-  $("#csv").onclick = () => {
-    const rows = [["رقم الطلب", "التاريخ", "الاسم", "الجوال", "المدينة", "الحالة", "الموديلات", "التفاصيل", "ملاحظات العميل", "ملاحظة داخلية"]];
-    list.forEach(o => rows.push([o.ref, C.fmtDate(o.created_at), o.customer_name, "+" + o.phone, o.city || "", o.status, (o.items || []).map(i => i.code).join(" | "),
-      (o.items || []).map(i => `${i.code}: ${[i.color && "لون " + i.color, i.fabric && "قماش " + i.fabric, i.size && "مقاس " + i.size, i.note].filter(Boolean).join("، ")}`).join(" | "), o.notes || "", o.admin_note || ""]));
-    const csv = "﻿" + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = `arjwan-orders-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
-  };
-  $("#pane").onclick = async e => {
-    const card = e.target.closest("[data-o]"); if (!card) return; const o = A.orders.find(x => x.id === card.dataset.o);
-    if (e.target.closest("[data-save]")) {
-      const up = { status: $("[data-st]", card).value, admin_note: $("[data-note]", card).value.trim() || null };
-      const { error } = await sb.from("orders").update(up).eq("id", o.id); if (error) return fail(error); Object.assign(o, up); C.toast("تم حفظ الطلب"); orders();
+  $$("[data-c]").forEach(b => b.onclick = () => { fcSel = +b.dataset.c; fabrics(); });
+  $("#ncol").onclick = () => colEditor(null);
+  if (!col) return;
+  $("#ecol").onclick = () => colEditor(col);
+  $("#vcol").onclick = async () => { const { error } = await sb.from("fabric_collections").update({ visible: !col.visible }).eq("id", col.id); if (error) return fail(error); col.visible = !col.visible; fabrics(); };
+  $("#dcol").onclick = async () => { if (!(await confirmBox(`حذف مجموعة «${col.name}» وكل عيناتها؟`, "حذف"))) return; const { error } = await sb.from("fabric_collections").delete().eq("id", col.id); if (error) return fail(error); A.cols = A.cols.filter(c => c !== col); A.fabs = A.fabs.filter(f => f.collection_id !== col.id); A.links = A.links.filter(l => l.collection_id !== col.id); fabrics(); };
+  $("#nfab").onclick = () => fabEditor({ collection_id: col.id, code: "", name: "", color: "#a9a7a3", image_url: null, visible: true, sort: list.length + 1 }, true);
+  const fdz = $("#fdrop");
+  const add = async files => {
+    let k = 0, ok = 0; const n = files.length;
+    for (const file of files) {
+      if (!file.type.startsWith("image/")) continue; fdz.firstChild.textContent = `جارٍ رفع العينات… ${++k}/${n}`;
+      try {
+        const url = await upload(file, "fabrics"); let color = "#888888"; try { color = await window.Recolor.swatchColor(url); } catch (e) {}
+        let code = file.name.replace(/\.[^.]+$/, "").trim().slice(0, 40) || ("F-" + Date.now().toString(36));
+        while (A.fabs.some(f => f.collection_id === col.id && f.code === code)) code += "-2";
+        const { data, error } = await sb.from("fabrics").insert({ collection_id: col.id, code, image_url: url, color, sort: A.fabs.length + 1 }).select().single();
+        if (error) throw error; A.fabs.push(data); ok++;
+      } catch (e) { fail(e, "تعذّر رفع " + file.name); }
     }
-    if (e.target.closest("[data-del]")) { if (!(await confirmBox(`حذف طلب ${o.customer_name}؟`, "حذف"))) return; const { error } = await sb.from("orders").delete().eq("id", o.id); if (error) return fail(error); A.orders = A.orders.filter(x => x !== o); orders(); }
+    C.toast(`أُضيفت ${ok} عينة`); fabrics();
+  };
+  $("#ffi").onchange = e => add([...e.target.files]);
+  fdz.onclick = e => { if (e.target === fdz) $("#ffi").click(); };
+  fdz.ondragover = e => { e.preventDefault(); fdz.classList.add("over"); }; fdz.ondragleave = () => fdz.classList.remove("over");
+  fdz.ondrop = e => { e.preventDefault(); fdz.classList.remove("over"); add([...e.dataTransfer.files]); };
+  $("#fl").onclick = async e => {
+    const b = e.target.closest("button"); if (!b) return; const f = A.fabs.find(x => x.id === (b.dataset.fe || b.dataset.fd)); if (!f) return;
+    if (b.dataset.fe) fabEditor(f, false);
+    if (b.dataset.fd) { if (!(await confirmBox(`حذف العينة ${f.code}؟`, "حذف"))) return; const { error } = await sb.from("fabrics").delete().eq("id", f.id); if (error) return fail(error); A.fabs = A.fabs.filter(x => x !== f); fabrics(); }
   };
 }
+function colEditor(c) {
+  dialog(`<h3>${c ? "تعديل المجموعة" : "مجموعة أقمشة جديدة"}</h3><form class="ed" id="cf" style="grid-template-columns:minmax(0,1fr)">
+    <label class="f">اسم المجموعة / الكتالوج *<input class="in" name="name" required maxlength="80" value="${esc(c ? c.name : "")}"></label>
+    <label class="f">الشركة أو ملاحظة<input class="in" name="supplier" maxlength="120" value="${esc(c ? c.supplier || "" : "")}"></label>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-x>إلغاء</button><button class="btn gold">حفظ</button></div></form>`, (m, close) => {
+    $("[data-x]", m).onclick = close;
+    $("#cf", m).onsubmit = async e => {
+      e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const row = { name: f.name.trim(), supplier: f.supplier.trim() || null }; if (!row.name) return;
+      if (c) { const { error } = await sb.from("fabric_collections").update(row).eq("id", c.id); if (error) return fail(error); Object.assign(c, row); }
+      else { const { data, error } = await sb.from("fabric_collections").insert({ ...row, sort: A.cols.length + 1 }).select().single(); if (error) return fail(error); A.cols.push(data); fcSel = data.id; }
+      close(); fabrics();
+    };
+  });
+}
+function fabEditor(f, isNew) {
+  dialog(`<h3>${isNew ? "عينة جديدة" : "تعديل العينة"}</h3><form class="ed" id="ff">
+    <label class="f">رقم العينة *<input class="in" name="code" required maxlength="40" dir="ltr" value="${esc(f.code)}"></label>
+    <label class="f">الاسم<input class="in" name="name" maxlength="80" value="${esc(f.name || "")}"></label>
+    <label class="f">اللون المستخدم في التجربة<input class="in" name="color" type="color" value="${esc(f.color)}" style="padding:4px"></label>
+    <label class="f">المجموعة<select class="in" name="collection_id">${A.cols.map(c => `<option value="${c.id}" ${c.id === f.collection_id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
+    <div class="full checks"><label><input type="checkbox" name="visible" ${f.visible ? "checked" : ""}> ظاهرة للعملاء</label></div>
+    ${f.image_url ? `<div class="full muted">اللون استُخرج تلقائياً من صورة العينة؛ عدّله إن لزم ليطابق القماش الحقيقي.</div>` : ""}
+    <div class="err full" id="fe"></div>
+    <div class="full row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-x>إلغاء</button><button class="btn gold">حفظ</button></div></form>`, (m, close) => {
+    $("[data-x]", m).onclick = close;
+    $("#ff", m).onsubmit = async e => {
+      e.preventDefault(); const g = new FormData(e.target);
+      const row = { code: g.get("code").trim(), name: g.get("name").trim() || null, color: g.get("color"), collection_id: +g.get("collection_id"), visible: !!g.get("visible") };
+      if (!row.code) return;
+      const q = isNew ? sb.from("fabrics").insert({ ...row, sort: f.sort }).select().single() : sb.from("fabrics").update(row).eq("id", f.id).select().single();
+      const { data, error } = await q; if (error) { $("#fe", m).textContent = error.code === "23505" ? "رقم العينة مستخدم في هذه المجموعة" : error.message; return; }
+      if (isNew) A.fabs.push(data); else Object.assign(f, data); close(); fabrics();
+    };
+  });
+}
 
+/* ---------- review web images ---------- */
+function review() {
+  const list = A.prods.filter(p => p.source === "web");
+  $("#pane").innerHTML = `<div class="panel">
+    <p class="muted" style="margin-top:0">هذه تصاميم بصور من الإنترنت (مجانية الاستخدام من Unsplash) أُضيفت كأمثلة توضيحية، وليست منتجات متوفرة لديك. اعتمد المناسب منها أو احذفه. ${A.settings.show_unapproved === false || A.settings.show_unapproved === "false" ? "<b>حالياً لا يظهر للعملاء إلا المعتمد.</b>" : "<b>حالياً تظهر كلها للعملاء بوسم «صورة توضيحية» — غيّر ذلك من الإعدادات.</b>"}</p>
+    <div class="imgs" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${list.map(p => `<div style="border:1px solid var(--line);border-radius:12px;overflow:hidden">
+      <img src="${esc(C.img(p.images[0] && p.images[0].url, 600))}" alt="" style="width:100%;aspect-ratio:3/2;object-fit:cover" loading="lazy">
+      <div style="padding:10px;display:grid;gap:6px"><div><b>${esc(p.name)}</b> <span class="muted" dir="ltr">${esc(p.code)}</span></div>
+      <div class="muted">${esc((A.cats.find(c => c.id === p.category_id) || {}).name || "")} · ${p.approved ? "✓ معتمد" : "بانتظار المراجعة"}</div>
+      <div class="row"><button class="btn ${p.approved ? "ghost" : "gold"} sm" data-ap="${p.id}">${p.approved ? "إلغاء الاعتماد" : "اعتماد"}</button><button class="btn ghost sm" data-ed="${p.id}">تعديل</button><button class="btn ghost sm" data-rm="${p.id}" style="color:var(--bad)">حذف</button></div></div></div>`).join("") || '<div class="muted">لا توجد صور من الإنترنت</div>'}</div></div>`;
+  $("#pane").onclick = async e => {
+    const b = e.target.closest("button"); if (!b) return; const p = A.prods.find(x => x.id === (b.dataset.ap || b.dataset.ed || b.dataset.rm)); if (!p) return;
+    if (b.dataset.ap) { const { error } = await sb.from("products").update({ approved: !p.approved }).eq("id", p.id); if (error) return fail(error); p.approved = !p.approved; shell(); }
+    if (b.dataset.ed) editor(p);
+    if (b.dataset.rm) { if (!(await confirmBox(`حذف «${p.name}»؟`, "حذف"))) return; const { error } = await sb.from("products").delete().eq("id", p.id); if (error) return fail(error); A.prods = A.prods.filter(x => x !== p); shell(); }
+  };
+}
 /* ---------- categories ---------- */
 function cats() {
   $("#pane").innerHTML = `<div class="panel">
@@ -274,12 +342,13 @@ function cats() {
 
 /* ---------- settings ---------- */
 function settings() {
-  const s = A.settings;
+  const s = A.settings, showAll = !(s.show_unapproved === false || s.show_unapproved === "false");
   $("#pane").innerHTML = `<div class="panel"><form class="ed" id="sf">
     <label class="f">رقم واتساب المعرض (مع مفتاح الدولة)<input class="in" name="whatsapp" dir="ltr" required value="${esc(s.whatsapp || "")}" placeholder="9665xxxxxxxx"></label>
     <label class="f">العبارة التسويقية<input class="in" name="tagline" maxlength="80" value="${esc(s.tagline || "")}"></label>
     <div class="f">صورة الواجهة الرئيسية<div class="row"><input class="in" name="hero_url" dir="ltr" value="${esc(s.hero_url || "")}" placeholder="اتركه فارغاً للافتراضية" style="flex:1"><label class="btn ghost sm">رفع<input type="file" accept="image/*" hidden data-up="hero_url"></label></div></div>
     <div class="f">الشعار (PNG شفاف يفضَّل)<div class="row"><input class="in" name="logo_url" dir="ltr" value="${esc(s.logo_url || "")}" placeholder="رابط الشعار" style="flex:1"><label class="btn ghost sm">رفع<input type="file" accept="image/png,image/webp,image/jpeg" hidden data-up="logo_url"></label></div></div>
+    <div class="full checks"><label><input type="checkbox" name="show_unapproved" ${showAll ? "checked" : ""}> إظهار صور الإنترنت غير المعتمدة للعملاء (بوسم «صورة توضيحية»)</label></div>
     <div class="full row"><button class="btn gold">حفظ الإعدادات</button></div></form></div>
     <div class="panel"><h3 style="margin-bottom:10px">تغيير كلمة المرور</h3><form class="row" id="pw"><input class="in" type="password" name="p" minlength="8" required placeholder="كلمة مرور جديدة (8 أحرف على الأقل)" dir="ltr" style="flex:1;min-width:220px" autocomplete="new-password"><button class="btn">تغيير</button></form></div>`;
   $$("[data-up]").forEach(inp => inp.onchange = async () => {
@@ -287,9 +356,9 @@ function settings() {
     try { const u = await upload(f, "site"); $(`[name="${inp.dataset.up}"]`).value = u; C.toast("تم الرفع — اضغط حفظ الإعدادات"); } catch (e) { fail(e); }
   });
   $("#sf").onsubmit = async e => {
-    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-    f.whatsapp = f.whatsapp.replace(/\D/g, ""); if (!/^\d{8,15}$/.test(f.whatsapp)) return C.toast("رقم الواتساب غير صحيح", true);
-    const rows = Object.entries(f).map(([key, v]) => ({ key, value: v.trim() }));
+    e.preventDefault(); const fd = new FormData(e.target);
+    const wa = String(fd.get("whatsapp")).replace(/\D/g, ""); if (!/^\d{8,15}$/.test(wa)) return C.toast("رقم الواتساب غير صحيح", true);
+    const rows = [{ key: "whatsapp", value: wa }, { key: "tagline", value: String(fd.get("tagline")).trim() }, { key: "hero_url", value: String(fd.get("hero_url")).trim() }, { key: "logo_url", value: String(fd.get("logo_url")).trim() }, { key: "show_unapproved", value: !!fd.get("show_unapproved") }];
     const { error } = await sb.from("settings").upsert(rows); if (error) return fail(error);
     rows.forEach(r => A.settings[r.key] = r.value); C.toast("تم حفظ الإعدادات ✓");
   };
