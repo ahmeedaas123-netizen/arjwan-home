@@ -278,3 +278,9 @@ p{margin:0}
 @keyframes vt-out{to{opacity:0}}
 @keyframes vt-in{from{opacity:0;transform:translateY(8px)}}
 .skel{height:70vh;background:var(--sand)}
+
+.slide.vid{background:#1d1916;cursor:default}
+.slide video{width:100%;height:100%;object-fit:contain;display:block;background:#1d1916}
+.vtag{inset-inline-start:auto;inset-inline-end:12px;display:inline-flex;align-items:center;gap:4px;color:var(--ink)}
+.vtag svg{width:12px;height:12px}
+.zoomhint[hidden]{display:none}

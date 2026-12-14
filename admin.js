@@ -59,6 +59,25 @@ function login(msg) {
   };
 }
 
+async function uploadVideo(file) {
+  if (file.size > 50 * 1024 * 1024) throw new Error("حجم الفيديو أكبر من 50 ميجا — اختصره أو صغّره ثم أعد المحاولة");
+  const ext = (file.name.split(".").pop() || "mp4").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp4";
+  const path = `videos/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const { error } = await sb.storage.from(C.bucket).upload(path, file, { contentType: file.type || "video/mp4", cacheControl: "31536000" });
+  if (error) throw error;
+  const url = sb.storage.from(C.bucket).getPublicUrl(path).data.publicUrl;
+  let poster = "";
+  try { poster = await uploadBlob(await videoPoster(file), "videos"); } catch (e) { console.warn(e); }
+  return { url, poster };
+}
+function videoPoster(file) {
+  return new Promise((ok, bad) => {
+    const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = URL.createObjectURL(file);
+    v.onloadeddata = () => { v.currentTime = Math.min(1.2, (v.duration || 2) / 3); };
+    v.onseeked = () => { const c = document.createElement("canvas"), s = Math.min(1, 1600 / v.videoWidth); c.width = v.videoWidth * s; c.height = v.videoHeight * s; c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); c.toBlob(b => { URL.revokeObjectURL(v.src); b ? ok(b) : bad(new Error("poster")); }, "image/jpeg", 0.85); };
+    v.onerror = () => bad(new Error("video"));
+  });
+}
 async function uploadBlob(blob, folder) {
   const ext = blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg";
   const path = `${folder}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
@@ -138,7 +157,8 @@ async function move(p, dir, draw) {
 function nextCode() { const n = Math.max(0, ...A.prods.map(p => +(/^AH-(\d+)$/.exec(p.code) || [0, 0])[1])); return "AH-" + String(n + 1).padStart(3, "0"); }
 function editor(p) {
   const isNew = !p;
-  const d = p ? JSON.parse(JSON.stringify(p)) : { code: nextCode(), name: "", category_id: A.cats[0] && A.cats[0].id, description: "", tone: "", is_new: true, featured: false, visible: true, source: "own", approved: true, images: [], sort: Math.max(0, ...A.prods.map(x => x.sort)) + 1 };
+  const d = p ? JSON.parse(JSON.stringify(p)) : { code: nextCode(), name: "", category_id: A.cats[0] && A.cats[0].id, description: "", tone: "", is_new: true, featured: false, visible: true, source: "own", approved: true, images: [], videos: [], sort: Math.max(0, ...A.prods.map(x => x.sort)) + 1 };
+  if (!Array.isArray(d.videos)) d.videos = [];
   const linked = new Set(p ? A.links.filter(l => l.product_id === p.id).map(l => l.collection_id) : []);
   const { m, close } = dialog(`<h3>${isNew ? "تصميم جديد" : "تعديل التصميم"}</h3>
     <form class="ed" id="ef" novalidate>
@@ -163,6 +183,8 @@ function editor(p) {
       <div class="full"><div class="f" style="margin-bottom:8px">الصور (الأولى هي الرئيسية — اضغط 🎨 لتحديد مناطق القماش في الصورة)</div><div class="imgs" id="ims"></div>
         <div class="drop" id="drop" style="margin-top:10px">اسحب الصور هنا أو اضغط لاختيارها (تُحفظ بجودة عالية)<input type="file" id="fi" accept="image/*" multiple hidden></div>
         <div class="row" style="margin-top:8px"><input class="in" id="iu" placeholder="أو الصق رابط صورة https://…" dir="ltr" style="flex:1"><button type="button" class="btn ghost sm" id="iadd">إضافة الرابط</button></div></div>
+      <div class="full"><div class="f" style="margin-bottom:8px">الفيديوهات <span class="muted">(تظهر أول شي في صفحة التصميم — يفضَّل أقل من 30 ثانية و50 ميجا)</span></div><div class="imgs" id="vds"></div>
+        <label class="btn ghost sm" style="margin-top:8px">+ إضافة فيديو<input type="file" id="vf" accept="video/mp4,video/quicktime,video/webm" multiple hidden></label> <span class="muted" id="vst"></span></div>
       <div class="err full" id="ee"></div>
       <div class="full row" style="justify-content:flex-end"><button type="button" class="btn ghost" id="ec">إلغاء</button><button class="btn gold" type="submit" id="es">حفظ</button></div>
     </form>`);
@@ -172,6 +194,10 @@ function editor(p) {
       <button type="button" data-l="${i}" aria-label="تقديم">→</button><button type="button" data-k="${i}" aria-label="تحديد القماش" title="تحديد مناطق القماش">🎨</button><button type="button" data-r="${i}" aria-label="تأخير">←</button><button type="button" data-x="${i}" aria-label="حذف">✕</button></div></div>`).join("") || '<div class="muted">لا توجد صور بعد</div>';
   };
   drawImgs();
+  const drawVids = () => { $("#vds", m).innerHTML = d.videos.map((v, i) => `<div class="im"><video src="${esc(v.url)}" ${v.poster ? `poster="${esc(v.poster)}"` : ""} muted playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover"></video><div class="c"><button type="button" data-vx="${i}" aria-label="حذف الفيديو">✕</button></div></div>`).join("") || '<div class="muted">لا توجد فيديوهات</div>'; };
+  drawVids();
+  $("#vds", m).onclick = e => { const b = e.target.closest("[data-vx]"); if (b) { d.videos.splice(+b.dataset.vx, 1); drawVids(); } };
+  $("#vf", m).onchange = async e => { const fs = [...e.target.files]; let k = 0; for (const f of fs) { $("#vst", m).textContent = `جارٍ رفع الفيديو ${++k}/${fs.length}…`; try { d.videos.push(await uploadVideo(f)); drawVids(); } catch (er) { fail(er, er.message || "تعذّر رفع الفيديو"); } } $("#vst", m).textContent = ""; e.target.value = ""; };
   $("#ims", m).onclick = e => {
     const b = e.target.closest("button"); if (!b) return;
     const sw = (i, j) => { if (j < 0 || j >= d.images.length) return; [d.images[i], d.images[j]] = [d.images[j], d.images[i]]; };
@@ -198,7 +224,7 @@ function editor(p) {
   $("#ef", m).onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target), g = k => (f.get(k) || "").toString().trim();
     const row = { code: g("code").toUpperCase(), name: g("name"), category_id: g("category_id") ? +g("category_id") : null, tone: g("tone") || null, description: g("description") || null, materials: g("materials") || null, fabric: g("fabric") || null, sizes: g("sizes") || null,
-      source: g("source"), sort: +g("sort") || 0, visible: !!f.get("visible"), approved: !!f.get("approved"), is_new: !!f.get("is_new"), featured: !!f.get("featured"), illustrative: g("source") === "web", images: d.images };
+      source: g("source"), sort: +g("sort") || 0, visible: !!f.get("visible"), approved: !!f.get("approved"), is_new: !!f.get("is_new"), featured: !!f.get("featured"), illustrative: g("source") === "web", images: d.images.length || !d.videos.length ? d.images : [{ url: d.videos[0].poster, source: "own", poster: true }].filter(x => x.url), videos: d.videos };
     const ee = $("#ee", m);
     if (!row.code || !row.name) { ee.textContent = "رقم الموديل واسمه مطلوبان"; return; }
     if (row.visible && !row.images.length) { ee.textContent = "أضف صورة واحدة على الأقل قبل إظهار التصميم"; return; }

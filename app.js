@@ -4,6 +4,7 @@ const app = $("#app");
 const S = { cats: [], prods: [], cols: [], fabs: [], links: [], settings: { whatsapp: "966546745618", tagline: "مساحتك تستاهل قطعة تُفصَّل لها", show_unapproved: true }, loaded: false };
 
 const I = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
   prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
   next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>',
@@ -57,10 +58,10 @@ function specs(p) {
 
 /* ---------- data ---------- */
 async function load() {
-  try { const c = sessionStorage.getItem("arj_data4"); if (c) { Object.assign(S, JSON.parse(c)); S.loaded = true; chrome(); render(); } } catch (e) {}
+  try { const c = sessionStorage.getItem("arj_data5"); if (c) { Object.assign(S, JSON.parse(c)); S.loaded = true; chrome(); render(); } } catch (e) {}
   const [c, p, s, fc, fb, pc] = await Promise.all([
     sb.from("categories").select("*").order("sort"),
-    sb.from("products").select("id,code,name,category_id,description,fabric,sizes,materials,is_new,featured,illustrative,source,approved,sort,images,tone,created_at").order("sort").order("created_at"),
+    sb.from("products").select("id,code,name,category_id,description,fabric,sizes,materials,videos,is_new,featured,illustrative,source,approved,sort,images,tone,created_at").order("sort").order("created_at"),
     sb.from("settings").select("*"),
     sb.from("fabric_collections").select("*").order("sort"),
     sb.from("fabrics").select("id,collection_id,code,name,image_url,color,sort").order("sort"),
@@ -75,7 +76,7 @@ async function load() {
   S.cats = c.data; S.prods = p.data.filter(x => showAll || x.source !== "web" || x.approved);
   S.cols = fc.data || []; S.fabs = fb.data || []; S.links = pc.data || [];
   S.loaded = true;
-  try { sessionStorage.setItem("arj_data4", JSON.stringify({ cats: S.cats, prods: S.prods, cols: S.cols, fabs: S.fabs, links: S.links, settings: S.settings })); } catch (e) {}
+  try { sessionStorage.setItem("arj_data5", JSON.stringify({ cats: S.cats, prods: S.prods, cols: S.cols, fabs: S.fabs, links: S.links, settings: S.settings })); } catch (e) {}
   chrome(); render(true);
 }
 function chrome() {
@@ -117,7 +118,7 @@ document.querySelector(".hnav [data-about]").onclick = e => { e.preventDefault()
 function card(p, big) {
   const u = firstImg(p), cat = catOf(p);
   return `<a class="card" href="#/p/${encodeURIComponent(p.code)}">
-    <div class="im">${pic(u, 1200, p.name, big ? "(max-width:760px) 82vw, 460px" : "(max-width:760px) 100vw, 620px")}${p.source === "web" ? '<span class="tag">صورة توضيحية</span>' : ""}</div>
+    <div class="im">${pic(u, 1200, p.name, big ? "(max-width:760px) 82vw, 460px" : "(max-width:760px) 100vw, 620px")}${p.source === "web" ? '<span class="tag">صورة توضيحية</span>' : ""}${(p.videos || []).length ? `<span class="tag vtag">${I.play}فيديو</span>` : ""}</div>
     <div class="t"><div class="r1"><h3>${esc(p.name)}</h3><span class="code">${esc(p.code)}</span></div>
       ${p.description ? `<p class="ds">${esc(p.description)}</p>` : ""}
       <div class="mt">${cat ? `<div><span>النوع </span>${esc(cat.name)}</div>` : ""}${p.tone ? `<div><span>اللون </span>${esc(p.tone)}</div>` : ""}</div></div></a>`;
@@ -208,14 +209,16 @@ function product(r) {
   const p = byCode(r.arg);
   if (!p) { app.innerHTML = `<div class="wrap empty"><h3>هذا التصميم غير موجود</h3><p>ربما حُذف أو تغيّر رقمه.</p><br><a class="btn" href="#/">الرجوع للرئيسية</a></div>`; return; }
   try { const k = "arj_v_" + p.id; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, 1); sb.rpc("add_view", { pid: p.id }).then(() => {}); } } catch (e) {}
-  const cat = catOf(p), imgs = p.images || [], F = fabricsFor(p), sec = secOfProd(p);
+  const cat = catOf(p), imgs = (p.images || []).filter(i => !i.poster), vids = p.videos || [], F = fabricsFor(p), sec = secOfProd(p);
+  const media = [...vids.map(v => ({ v })), ...imgs.map(im => ({ im }))], nv = vids.length;
   V = { p, idx: 0, fabric: null, tried: [], scenes: {}, F };
   const rel = S.prods.filter(x => x.category_id === p.category_id && x.code !== p.code).slice(0, 8);
   app.innerHTML = `<div class="pg">
     <div class="gal" id="stage">
-      <div class="slides" id="slides">${imgs.map((im, i) => `<div class="slide im" data-i="${i}">${pic(im.url, 1800, `${p.name} — صورة ${i + 1}`, "(max-width:900px) 100vw, 760px", !i)}<canvas></canvas></div>`).join("")}</div>
-      ${imgs.length > 1 ? `<span class="cnt" id="cnt">1 / ${imgs.length}</span><button class="gnav p" id="gp" aria-label="الصورة السابقة">${I.prev}</button><button class="gnav n" id="gn" aria-label="الصورة التالية">${I.next}</button>` : ""}
-      <button class="zoomhint" id="zh" aria-label="تكبير الصورة">${I.zoom}</button>
+      <div class="slides" id="slides">${media.map((m, i) => m.v ? `<div class="slide vid" data-i="${i}"><video src="${esc(m.v.url)}" ${m.v.poster ? `poster="${esc(m.v.poster)}"` : ""} muted loop playsinline controls preload="${i ? "metadata" : "auto"}" aria-label="فيديو ${esc(p.name)}"></video></div>`
+        : `<div class="slide im" data-i="${i}">${pic(m.im.url, 1800, `${p.name} — صورة ${i - nv + 1}`, "(max-width:900px) 100vw, 760px", !i)}<canvas></canvas></div>`).join("")}</div>
+      ${media.length > 1 ? `<span class="cnt" id="cnt">1 / ${media.length}</span><button class="gnav p" id="gp" aria-label="الصورة السابقة">${I.prev}</button><button class="gnav n" id="gn" aria-label="الصورة التالية">${I.next}</button>` : ""}
+      ${imgs.length ? `<button class="zoomhint" id="zh" aria-label="تكبير الصورة" ${nv ? "hidden" : ""}>${I.zoom}</button>` : ""}
     </div>
     <div class="info">
       ${cat ? `<a class="ct" href="#/c/${esc(cat.slug)}">${esc(cat.name)}</a>` : ""}
@@ -226,20 +229,24 @@ function product(r) {
       <div class="ctab"><button class="btn wide" data-pick type="button">${I.wa}أرسل التصميم على واتساب</button><small>نرد عليك ونتفق على المقاس والقماش واللون.</small></div>
       ${F.fabs.length ? fabSection(F) : ""}
     </div>
-    ${imgs.length > 1 ? `<section class="more"><h2>صور التصميم</h2><div class="stack">${imgs.slice(1).map((im, i) => `<div class="im" data-z="${i + 1}">${pic(im.url, 1600, `${p.name} — صورة ${i + 2}`, "(max-width:900px) 100vw, 620px")}</div>`).join("")}</div></section>` : ""}
+    ${imgs.length > 1 || (nv && imgs.length) ? `<section class="more"><h2>صور التصميم</h2><div class="stack">${imgs.slice(nv ? 0 : 1).map((im, i) => `<div class="im" data-z="${i + (nv ? 0 : 1)}">${pic(im.url, 1600, `${p.name} — صورة ${i + (nv ? 1 : 2)}`, "(max-width:900px) 100vw, 620px")}</div>`).join("")}</div></section>` : ""}
     ${rel.length ? `<section class="rel"><div class="wrap head" style="padding:0 var(--pad)"><div><h2>من نفس النوع</h2></div><a class="tl" href="#/c/${esc(cat.slug)}">عرض الكل</a></div><div class="strip">${rel.map(x => card(x, true)).join("")}</div></section>` : ""}
   </div>`;
   $("#abarB").innerHTML = `${I.wa}أرسل التصميم على واتساب`;
   // gallery
-  const slides = $("#slides"), fi = slides.querySelector("img");
-  const fit = () => { if (fi && fi.naturalWidth) { const ar = Math.min(3 / 2, Math.max(4 / 5, fi.naturalWidth / fi.naturalHeight)); slides.style.setProperty("--ar", ar); slides.querySelectorAll(".slide").forEach(s => s.style.setProperty("--ar", ar)); } };
-  if (fi) { if (fi.complete) fit(); else fi.addEventListener("load", fit, { once: true }); }
+  const slides = $("#slides"), first = slides.querySelector(".slide > img, .slide > video");
+  const setAr = (w, h, lo) => { if (!w) return; const ar = Math.min(3 / 2, Math.max(lo, w / h)); slides.querySelectorAll(".slide").forEach(s => s.style.setProperty("--ar", ar)); };
+  if (first && first.tagName === "VIDEO") { const f = () => setAr(first.videoWidth, first.videoHeight, 9 / 16); first.readyState >= 1 ? f() : first.addEventListener("loadedmetadata", f, { once: true }); }
+  else if (first) { const f = () => setAr(first.naturalWidth, first.naturalHeight, 4 / 5); first.complete ? f() : first.addEventListener("load", f, { once: true }); }
+  // play only the video that is on screen
+  const vids2 = [...slides.querySelectorAll("video")];
+  if (vids2.length && "IntersectionObserver" in window) { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && e.intersectionRatio > .6) e.target.play().catch(() => {}); else e.target.pause(); }), { threshold: [0, .6, 1] }); vids2.forEach(v => io.observe(v)); }
   const cur = () => Math.round(Math.abs(slides.scrollLeft) / slides.clientWidth);
   const go = i => { const n = slides.children.length; if (!n) return; i = (i + n) % n; slides.scrollTo({ left: -i * slides.clientWidth * (getComputedStyle(slides).direction === "rtl" ? 1 : -1), behavior: "smooth" }); };
   if ($("#gp")) { $("#gp").onclick = () => go(cur() - 1); $("#gn").onclick = () => go(cur() + 1); }
-  let st; slides.addEventListener("scroll", () => { clearTimeout(st); st = setTimeout(() => { const i = cur(); if (i !== V.idx) { V.idx = i; const c = $("#cnt"); if (c) c.textContent = `${i + 1} / ${imgs.length}`; if (V.fabric) apply(V.fabric, true); } }, 60); }, { passive: true });
-  slides.onclick = () => openLb(imgs, cur());
-  $("#zh").onclick = () => openLb(imgs, cur());
+  let st; slides.addEventListener("scroll", () => { clearTimeout(st); st = setTimeout(() => { const i = cur(); if (i !== V.idx) { V.idx = i; const c = $("#cnt"); if (c) c.textContent = `${i + 1} / ${media.length}`; const z = $("#zh"); if (z) z.hidden = i < nv; if (V.fabric) apply(V.fabric, true); } }, 60); }, { passive: true });
+  slides.onclick = e => { if (e.target.closest("video")) return; const i = cur(); if (i >= nv) openLb(imgs, i - nv); };
+  if ($("#zh")) $("#zh").onclick = () => openLb(imgs, Math.max(0, cur() - nv));
   app.querySelectorAll("[data-z]").forEach(d => d.onclick = () => openLb(imgs, +d.dataset.z));
   app.querySelectorAll("[data-pick]").forEach(b => b.onclick = pick);
   bindFabs();
@@ -320,7 +327,7 @@ async function apply(f, silent) {
 /* ---------- send on WhatsApp ---------- */
 function snapshot() {
   const slide = document.querySelector(`.slide[data-i="${V.idx}"]`); if (!slide) return null;
-  const src = slide.classList.contains("colored") ? slide.querySelector("canvas") : slide.querySelector("img");
+  const src = slide.classList.contains("colored") ? slide.querySelector("canvas") : slide.querySelector("img"); if (!src) return null;
   const w0 = src.width || src.naturalWidth, h0 = src.height || src.naturalHeight; if (!w0) return null;
   const s = Math.min(1, 1000 / (src.naturalWidth || w0)), cv = document.createElement("canvas"); cv.width = Math.round((src.naturalWidth || w0) * s); cv.height = Math.round((src.naturalHeight || h0) * s);
   try { cv.getContext("2d").drawImage(src, 0, 0, cv.width, cv.height); return cv.toDataURL("image/jpeg", 0.8); } catch (e) { return null; }
