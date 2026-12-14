@@ -77,7 +77,7 @@ addEventListener("hashchange", () => render());
 function item(p) {
   const u = firstImg(p), cat = catOf(p);
   return `<a class="item fade" href="#/p/${encodeURIComponent(p.code)}">
-    <div class="ph">${u ? `<img loading="lazy" src="${esc(C.img(u, 900))}" srcset="${esc(C.srcset(u))}" sizes="(max-width:700px) 100vw, 620px" alt="${esc(p.name)}">` : ""}
+    <div class="ph">${u ? `<img loading="lazy" src="${esc(C.img(u, 1200))}" srcset="${esc(C.srcset(u))}" sizes="(max-width:800px) 100vw, 760px" alt="${esc(p.name)}">` : ""}
       <span class="tags">${p.is_new ? '<span class="chip gold">جديد</span>' : ""}${p.source === "web" ? '<span class="chip ill">صورة توضيحية</span>' : ""}</span>
       ${hasMask(p) ? '<span class="try">🎨 جرّب الأقمشة</span>' : ""}</div>
     <div class="cap"><h3>${esc(p.name)}</h3><span class="code">${esc(p.code)}</span></div>
@@ -102,8 +102,7 @@ function home() {
     <div class="sec-h"><div><h2>الأطقم والجلسات</h2><p>اختر نوع الجلسة التي تناسب مساحتك</p></div><a href="#/all">كل التصاميم ←</a></div>
     <div class="cats">${S.cats.map(c => {
       const ps = S.prods.filter(p => p.category_id === c.id), u = ps.find(firstImg);
-      return u ? `<a class="cat fade" href="#/c/${esc(c.slug)}"><img loading="lazy" src="${esc(C.img(firstImg(u), 700))}" alt=""><div><h3>${esc(c.name)}</h3><span>${ps.length} ${ps.length > 2 && ps.length < 11 ? "تصاميم" : "تصميم"}</span></div></a>`
-        : `<div class="cat empty"><div><h3>${esc(c.name)}</h3><span>قريباً</span></div></div>`;
+      return u ? `<a class="cat fade" href="#/c/${esc(c.slug)}"><img loading="lazy" src="${esc(C.img(firstImg(u), 1200))}" srcset="${esc(C.srcset(firstImg(u)))}" sizes="(max-width:800px) 100vw, 760px" alt=""><div><h3>${esc(c.name)}</h3><span>${ps.length} ${ps.length > 2 && ps.length < 11 ? "تصاميم" : "تصميم"}</span></div></a>` : "";
     }).join("")}</div></div></section>
   ${featured.length ? block("مختارات المعرض", "تصاميم نرشّحها لك", featured, true) : ""}
   ${block("أحدث التصاميم", "آخر ما أضفناه إلى المعرض", latest)}
@@ -123,7 +122,7 @@ function all(r) {
   const st = { q: r.q.get("q") || "", cat: r.q.get("cat") || "" };
   app.innerHTML = `<section class="sec" style="padding-top:28px"><div class="wrap">
     <div class="sec-h"><div><h2 id="ttl"></h2><p id="cnt"></p></div></div>
-    <div class="tabs-row" id="tabs"><a href="#" data-cat="">الكل</a>${S.cats.map(c => `<a href="#" data-cat="${esc(c.slug)}">${esc(c.name)}</a>`).join("")}</div>
+    <div class="tabs-row" id="tabs"><a href="#" data-cat="">الكل</a>${S.cats.filter(c => S.prods.some(p => p.category_id === c.id)).map(c => `<a href="#" data-cat="${esc(c.slug)}">${esc(c.name)}</a>`).join("")}</div>
     <input class="in" id="q" type="search" placeholder="ابحث باسم التصميم أو رقمه (مثل AH-019)" value="${esc(st.q)}" style="margin-bottom:22px;max-width:520px" aria-label="بحث">
     <div class="gal" id="res"></div></div></section>`;
   let cat = st.cat;
@@ -164,6 +163,7 @@ function product(r) {
           ${p.source === "web" ? '<span class="chip ill ill">صورة توضيحية</span>' : ""}
           <span class="chip dark busy">جارٍ تجهيز القماش…</span>
         </div>
+        ${imgs.length > 1 ? `<div class="dots">${imgs.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>` : ""}
         ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((im, i) => `<button data-t="${i}" class="${i ? "" : "on"}" aria-label="صورة ${i + 1}"><img loading="lazy" src="${esc(C.img(im.url, 240))}" alt=""></button>`).join("")}</div>` : ""}
       </div>
       <div class="info fade">
@@ -189,7 +189,7 @@ function product(r) {
   const cur = () => Math.round(Math.abs(slides.scrollLeft) / slides.clientWidth);
   const go = i => { const n = slides.children.length; if (!n) return; i = (i + n) % n; slides.children[i].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); };
   if ($("#gp")) { $("#gp").onclick = () => go(cur() - 1); $("#gn").onclick = () => go(cur() + 1); }
-  let st; slides.addEventListener("scroll", () => { clearTimeout(st); st = setTimeout(() => { const i = cur(); if (i !== V.idx) { V.idx = i; document.querySelectorAll(".thumbs button").forEach((b, j) => b.classList.toggle("on", i === j)); fabBox(); if (V.fabric) apply(V.fabric, true); } }, 80); }, { passive: true });
+  let st; slides.addEventListener("scroll", () => { clearTimeout(st); st = setTimeout(() => { const i = cur(); if (i !== V.idx) { V.idx = i; document.querySelectorAll(".thumbs button").forEach((b, j) => b.classList.toggle("on", i === j)); document.querySelectorAll(".dots i").forEach((b, j) => b.classList.toggle("on", i === j)); fabBox(); if (V.fabric) apply(V.fabric, true); } }, 80); }, { passive: true });
   document.querySelectorAll(".thumbs button").forEach(b => b.onclick = () => go(+b.dataset.t));
   if ($("#tryB")) $("#tryB").onclick = openSheet;
   $("#likeB").onclick = like;
