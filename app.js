@@ -25,7 +25,7 @@ function dataURLtoBlob(u) { const [h, d] = u.split(","); const bin = atob(d); co
 
 /* ---------- data ---------- */
 async function load() {
-  try { const c = sessionStorage.getItem("arj_data2"); if (c) { Object.assign(S, JSON.parse(c)); S.loaded = true; chrome(); render(); } } catch (e) {}
+  try { const c = sessionStorage.getItem("arj_data3"); if (c) { Object.assign(S, JSON.parse(c)); S.loaded = true; chrome(); render(); } } catch (e) {}
   const [c, p, s, fc, fb, pc] = await Promise.all([
     sb.from("categories").select("*").order("sort"),
     sb.from("products").select("id,code,name,category_id,description,is_new,featured,illustrative,source,approved,sort,views,images,tone,created_at").order("sort").order("created_at"),
@@ -43,7 +43,7 @@ async function load() {
   S.cats = c.data; S.prods = p.data.filter(x => showAll || x.source !== "web" || x.approved);
   S.cols = fc.data || []; S.fabs = fb.data || []; S.links = pc.data || [];
   S.loaded = true;
-  try { sessionStorage.setItem("arj_data2", JSON.stringify({ cats: S.cats, prods: S.prods, cols: S.cols, fabs: S.fabs, links: S.links, settings: S.settings })); } catch (e) {}
+  try { sessionStorage.setItem("arj_data3", JSON.stringify({ cats: S.cats, prods: S.prods, cols: S.cols, fabs: S.fabs, links: S.links, settings: S.settings })); } catch (e) {}
   chrome(); render(true);
 }
 function chrome() {
@@ -65,7 +65,9 @@ function render(refresh) {
   if (refresh && r.name === "p" && lastKey === key) return; // don't rebuild the viewer while trying fabrics
   if (lastKey && !refresh) try { sessionStorage.setItem("arj_sc_" + lastKey, scrollY); } catch (e) {}
   closeSheet();
-  ({ home, all, c: catView, p: product, mine: minePage })[r.name] ? ({ home, all, c: catView, p: product, mine: minePage })[r.name](r) : home(r);
+  const RT = { home, s: section, all, c: catView, p: product, mine: minePage };
+  curSec = r.name === "s" ? (SECS[r.arg] ? r.arg : "sofa") : r.name === "c" ? secOfCat(S.cats.find(x => x.slug === r.arg)) : r.name === "p" && byCode(r.arg) ? secOfProd(byCode(r.arg)) : "";
+  (RT[r.name] || home)(r); markNav();
   document.body.classList.toggle("fab-off", r.name === "p");
   document.querySelectorAll("nav.links a").forEach(a => a.classList.toggle("on", a.dataset.r === r.name));
   if (key !== lastKey) { let y = 0; try { y = +sessionStorage.getItem("arj_sc_" + key) || 0; } catch (e) {} scrollTo(0, r.name === "p" ? 0 : y); }
@@ -84,55 +86,87 @@ function item(p) {
     <div class="muted" style="padding:0 4px">${esc(cat ? cat.name : "")}</div></a>`;
 }
 
+/* ---------- sections (كنب / خزائن وغرف نوم) ---------- */
+const SECS = {
+  sofa: { name: "الكنب والجلسات", short: "كنب وجلسات", sub: "أطقم، مجالس، زوايا وجلسات مودرن وكلاسيك", key: "sofa_cover_url" },
+  bedroom: { name: "الخزائن وغرف النوم", short: "خزائن وغرف نوم", sub: "غرف نوم متكاملة وخزائن ودواليب بالمقاس", key: "bedroom_cover_url" }
+};
+const secOfCat = c => (c && c.section) || "sofa";
+const secOfProd = p => secOfCat(catOf(p));
+const secProds = sec => S.prods.filter(p => secOfProd(p) === sec);
+const secCover = sec => {
+  if (S.settings[SECS[sec].key]) return S.settings[SECS[sec].key];
+  if (sec === "bedroom") { const p = secProds("bedroom").find(firstImg); return p ? firstImg(p) : "https://images.unsplash.com/photo-1633505650701-6104c4fc72c2"; }
+  const f = S.prods.find(p => p.code === "AR-049") || S.prods.find(p => p.featured && p.source === "own") || S.prods[0];
+  return S.settings.hero_url || firstImg(f);
+};
+const nCount = n => n + " " + (n > 2 && n < 11 ? "تصاميم" : "تصميم");
+function secTile(sec) {
+  const u = secCover(sec), n = secProds(sec).length;
+  return `<a class="sect fade" href="#/s/${sec}"><img src="${esc(C.img(u, 1400))}" srcset="${esc(C.srcset(u))}" sizes="(max-width:800px) 100vw, 760px" alt="">
+    <div><h2>${SECS[sec].name}</h2><p>${SECS[sec].sub}</p><span class="go">${n ? nCount(n) : "قريباً"} <b>←</b></span></div></a>`;
+}
+
 /* ---------- home ---------- */
 function home() {
-  const hero = S.settings.hero_url || "https://images.unsplash.com/photo-1616047006789-b7af5afb8c20";
-  const latest = [...S.prods].sort((a, b) => (b.is_new - a.is_new) || (new Date(b.created_at) - new Date(a.created_at))).slice(0, 6);
-  const featured = S.prods.filter(p => p.featured).slice(0, 6);
-  app.innerHTML = `
-  <section class="hero">
-    <img src="${esc(C.img(hero, 1800))}" srcset="${esc(C.srcset(hero))}" sizes="100vw" alt="جلسة من معرض أرجوان هوم" fetchpriority="high">
-    <div class="wrap fade"><div class="brand">ARJWAN HOME</div>
+  app.innerHTML = `<section class="welcome"><div class="wrap fade">
+      <div class="brand">ARJWAN HOME</div>
       <h1>${esc(S.settings.tagline || "اختر جلستك… وصمّم مساحتك")}</h1>
-      <p>اختر التصميم اللي يعجبك وأرسله لنا بضغطة.</p>
-      <a class="btn gold" href="#/all">شاهد التصاميم</a>
-    </div>
-  </section>
-  <section class="sec"><div class="wrap">
-    <div class="sec-h"><div><h2>اختر نوع الجلسة</h2></div></div>
-    <div class="cats">${S.cats.map(c => {
-      const ps = S.prods.filter(p => p.category_id === c.id), u = ps.find(firstImg);
-      return u ? `<a class="cat fade" href="#/c/${esc(c.slug)}"><img loading="lazy" src="${esc(C.img(firstImg(u), 1200))}" srcset="${esc(C.srcset(firstImg(u)))}" sizes="(max-width:800px) 100vw, 760px" alt=""><div><h3>${esc(c.name)}</h3><span>${ps.length} ${ps.length > 2 && ps.length < 11 ? "تصاميم" : "تصميم"}</span></div></a>` : "";
-    }).join("")}</div></div></section>
-  <div class="wrap" style="text-align:center;padding:10px 18px 60px"><a class="btn gold" href="#/all" style="min-width:240px">شاهد كل التصاميم</a></div>`;
+      <p>اختر القسم وتصفّح التصاميم، واللي يعجبك أرسله لنا بضغطة.</p></div></section>
+    <section class="sects">${secTile("sofa")}${secTile("bedroom")}</section>`;
 }
-function block(t, sub, list, alt) {
-  return list.length ? `<section class="sec" ${alt ? 'style="background:var(--sand)"' : ""}><div class="wrap"><div class="sec-h"><div><h2>${t}</h2><p>${sub}</p></div><a href="#/all">عرض الكل ←</a></div><div class="gal">${list.map(item).join("")}</div></div></section>` : "";
+
+/* ---------- section page ---------- */
+function section(r) {
+  const sec = SECS[r.arg] ? r.arg : "sofa", list = secProds(sec);
+  const cats = S.cats.filter(c => secOfCat(c) === sec && S.prods.some(p => p.category_id === c.id));
+  if (!list.length) {
+    const u = secCover(sec);
+    app.innerHTML = `<section class="soon"><div class="ph"><img src="${esc(C.img(u, 1400))}" srcset="${esc(C.srcset(u))}" sizes="100vw" alt=""></div>
+      <div class="wrap fade"><h1>${SECS[sec].name}</h1><p>نجهّز تصاميم هذا القسم وتنزل هنا قريباً بإذن الله.<br>تبي تفصّل الحين؟ أرسل لنا وش تحتاج ونخدمك.</p>
+      <a class="btn wa wide" target="_blank" rel="noopener" href="${esc(waLink("السلام عليكم، أبي أستفسر عن " + SECS[sec].name + " من أرجوان هوم."))}">اسألنا على واتساب</a>
+      <a class="btn ghost wide" href="#/s/${sec === "sofa" ? "bedroom" : "sofa"}" style="margin-top:10px">تصفّح ${SECS[sec === "sofa" ? "bedroom" : "sofa"].name}</a></div></section>`;
+    return;
+  }
+  app.innerHTML = `<section class="sec" style="padding-top:26px"><div class="wrap">
+    <div class="sec-h"><div><h2>${SECS[sec].name}</h2><p>اختر النوع اللي يناسبك</p></div></div>
+    <div class="cats">${cats.map(c => {
+      const ps = S.prods.filter(p => p.category_id === c.id), u = firstImg(ps.find(firstImg));
+      return `<a class="cat fade" href="#/c/${esc(c.slug)}"><img loading="lazy" src="${esc(C.img(u, 1200))}" srcset="${esc(C.srcset(u))}" sizes="(max-width:800px) 100vw, 760px" alt=""><div><h3>${esc(c.name)}</h3><span>${nCount(ps.length)}</span></div></a>`;
+    }).join("")}</div></div></section>
+    <div class="wrap" style="text-align:center;padding:4px 18px 50px"><a class="btn gold" href="#/all?sec=${sec}" style="min-width:260px">شاهد كل ${SECS[sec].name}</a></div>`;
 }
 
 /* ---------- all / category ---------- */
 function catView(r) { all({ q: new URLSearchParams("cat=" + (r.arg || "")) }); }
 function all(r) {
   const st = { q: r.q.get("q") || "", cat: r.q.get("cat") || "" };
-  app.innerHTML = `<section class="sec" style="padding-top:28px"><div class="wrap">
+  const c0 = S.cats.find(x => x.slug === st.cat), sec = c0 ? secOfCat(c0) : (SECS[r.q.get("sec")] ? r.q.get("sec") : "sofa");
+  app.innerHTML = `<section class="sec" style="padding-top:22px"><div class="wrap">
+    <a class="back" href="#/s/${sec}">→ ${SECS[sec].name}</a>
     <div class="sec-h"><div><h2 id="ttl"></h2><p id="cnt"></p></div></div>
-    <div class="tabs-row" id="tabs"><a href="#" data-cat="">الكل</a>${S.cats.filter(c => S.prods.some(p => p.category_id === c.id)).map(c => `<a href="#" data-cat="${esc(c.slug)}">${esc(c.name)}</a>`).join("")}</div>
+    <div class="tabs-row" id="tabs"><a href="#" data-cat="">الكل</a>${S.cats.filter(c => secOfCat(c) === sec && S.prods.some(p => p.category_id === c.id)).map(c => `<a href="#" data-cat="${esc(c.slug)}">${esc(c.name)}</a>`).join("")}</div>
     <input id="q" type="hidden" value="${esc(st.q)}">
     <div class="gal" id="res"></div></div></section>`;
   let cat = st.cat;
   const draw = () => {
     const q = $("#q").value.trim().toLowerCase(), cc = S.cats.find(x => x.slug === cat);
-    const list = S.prods.filter(p => (!cc || p.category_id === cc.id) && (!q || (p.name + " " + p.code).toLowerCase().includes(q)));
-    $("#res").innerHTML = list.length ? list.map(item).join("") : `<div class="empty-state" style="grid-column:1/-1"><h3>${cc && !q ? "تصاميم هذا القسم قادمة قريباً" : "لا توجد تصاميم مطابقة"}</h3><p>${cc && !q ? "تصفّح الأقسام الأخرى حالياً." : "جرّب كلمة بحث أخرى."}</p></div>`;
-    $("#ttl").textContent = cc ? cc.name : "كل التصاميم"; $("#cnt").textContent = list.length + " تصميم";
+    const list = S.prods.filter(p => (cc ? p.category_id === cc.id : secOfProd(p) === sec) && (!q || (p.name + " " + p.code).toLowerCase().includes(q)));
+    $("#res").innerHTML = list.length ? list.map(item).join("") : `<div class="empty-state" style="grid-column:1/-1"><h3>تصاميم هذا القسم قادمة قريباً</h3><p>تصفّح الأقسام الأخرى حالياً.</p></div>`;
+    $("#ttl").textContent = cc ? cc.name : SECS[sec].name; $("#cnt").textContent = nCount(list.length);
     document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.cat === cat));
-    const qs = new URLSearchParams(); if (q) qs.set("q", q); if (cat) qs.set("cat", cat);
-    const nh = "#/all" + (qs.toString() ? "?" + qs : ""); if (location.hash !== nh) { history.replaceState(null, "", nh); lastKey = nh; }
+    const qs = new URLSearchParams(); if (q) qs.set("q", q); if (cat) qs.set("cat", cat); else qs.set("sec", sec);
+    const nh = "#/all?" + qs; if (location.hash !== nh) { history.replaceState(null, "", nh); lastKey = nh; }
+    curSec = sec; markNav();
   };
   let t; $("#q").oninput = () => { clearTimeout(t); t = setTimeout(draw, 150); };
   document.querySelectorAll("#tabs a").forEach(a => a.onclick = e => { e.preventDefault(); cat = a.dataset.cat; draw(); a.scrollIntoView({ inline: "center", block: "nearest" }); });
-  draw(); if (r.q.get("focus")) $("#q").focus();
+  draw();
 }
+
+/* ---------- bottom nav ---------- */
+let curSec = "";
+function markNav() { document.querySelectorAll("#bnav a").forEach(a => a.classList.toggle("on", a.dataset.s === curSec)); }
 
 /* ---------- product viewer + fabric try-on ---------- */
 let V = null; // current viewer state
