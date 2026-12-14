@@ -58,10 +58,10 @@ function specs(p) {
 
 /* ---------- data ---------- */
 async function load() {
-  try { const c = sessionStorage.getItem("arj_data5"); if (c) { Object.assign(S, JSON.parse(c)); S.loaded = true; chrome(); render(); } } catch (e) {}
+  try { const c = sessionStorage.getItem("arj_data6"); if (c) { Object.assign(S, JSON.parse(c)); S.loaded = true; chrome(); render(); } } catch (e) {}
   const [c, p, s, fc, fb, pc] = await Promise.all([
     sb.from("categories").select("*").order("sort"),
-    sb.from("products").select("id,code,name,category_id,description,fabric,sizes,materials,videos,is_new,featured,illustrative,source,approved,sort,images,tone,created_at").order("sort").order("created_at"),
+    sb.from("products").select("id,code,name,category_id,description,fabric,sizes,materials,videos,highlights,is_new,featured,illustrative,source,approved,sort,images,tone,created_at").order("sort").order("created_at"),
     sb.from("settings").select("*"),
     sb.from("fabric_collections").select("*").order("sort"),
     sb.from("fabrics").select("id,collection_id,code,name,image_url,color,sort").order("sort"),
@@ -76,7 +76,7 @@ async function load() {
   S.cats = c.data; S.prods = p.data.filter(x => showAll || x.source !== "web" || x.approved);
   S.cols = fc.data || []; S.fabs = fb.data || []; S.links = pc.data || [];
   S.loaded = true;
-  try { sessionStorage.setItem("arj_data5", JSON.stringify({ cats: S.cats, prods: S.prods, cols: S.cols, fabs: S.fabs, links: S.links, settings: S.settings })); } catch (e) {}
+  try { sessionStorage.setItem("arj_data6", JSON.stringify({ cats: S.cats, prods: S.prods, cols: S.cols, fabs: S.fabs, links: S.links, settings: S.settings })); } catch (e) {}
   chrome(); render(true);
 }
 function chrome() {
@@ -224,6 +224,7 @@ function product(r) {
       ${cat ? `<a class="ct" href="#/c/${esc(cat.slug)}">${esc(cat.name)}</a>` : ""}
       <h1>${esc(p.name)}</h1><span class="code">${esc(p.code)}</span>
       ${p.description ? `<p class="ds">${esc(p.description)}</p>` : ""}
+      ${(p.highlights || []).length ? `<ul class="hl">${p.highlights.map(h => { const i = h.indexOf(":"); return i > 0 ? `<li><b>${esc(h.slice(0, i))}</b><span>${esc(h.slice(i + 1).trim())}</span></li>` : `<li><span>${esc(h)}</span></li>`; }).join("")}</ul>` : ""}
       <dl class="specs">${specs(p).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       ${p.source === "web" ? '<p class="ill">صورة توضيحية من الإنترنت تعرض فكرة التصميم. ننفّذه لك بالتنسيق مع المعرض.</p>' : ""}
       <div class="ctab"><button class="btn wide" data-pick type="button">${I.wa}أرسل التصميم على واتساب</button><small>نرد عليك ونتفق على المقاس والقماش واللون.</small></div>

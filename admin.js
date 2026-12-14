@@ -167,6 +167,7 @@ function editor(p) {
       <label class="f">القسم<select class="in" name="category_id"><option value="">بدون قسم</option>${A.cats.map(c => `<option value="${c.id}" ${d.category_id === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
       <label class="f">اللون الأصلي (وصف)<input class="in" name="tone" maxlength="40" value="${esc(d.tone || "")}" placeholder="مثل: بيج"></label>
       <label class="f full">وصف مختصر<textarea class="in" name="description" maxlength="1000">${esc(d.description || "")}</textarea></label>
+      <label class="f full">مميزات التصميم <span class="muted">(كل سطر ميزة — مثل: الشكل: زاوية L بشيزلونج)</span><textarea class="in" name="highlights" maxlength="800" placeholder="الشكل: …&#10;اللمسات: …&#10;يناسب: …">${esc((d.highlights || []).join("\n"))}</textarea></label>
       <label class="f full">الخامات والتفاصيل <span class="muted">(تظهر في صفحة التصميم)</span><textarea class="in" name="materials" maxlength="600" placeholder="مثل: هيكل خشب زان، إسفنج عالي الكثافة، أرجل خشب طبيعي">${esc(d.materials || "")}</textarea></label>
       <label class="f">القماش<input class="in" name="fabric" maxlength="120" value="${esc(d.fabric || "")}" placeholder="مثل: كتان، مخمل، بوكليه"></label>
       <label class="f">المقاسات<input class="in" name="sizes" maxlength="200" value="${esc(d.sizes || "")}" placeholder="مثل: الكنبة 3 م × 90 سم"></label>
@@ -223,7 +224,7 @@ function editor(p) {
   $("#ec", m).onclick = close;
   $("#ef", m).onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target), g = k => (f.get(k) || "").toString().trim();
-    const row = { code: g("code").toUpperCase(), name: g("name"), category_id: g("category_id") ? +g("category_id") : null, tone: g("tone") || null, description: g("description") || null, materials: g("materials") || null, fabric: g("fabric") || null, sizes: g("sizes") || null,
+    const row = { code: g("code").toUpperCase(), name: g("name"), category_id: g("category_id") ? +g("category_id") : null, tone: g("tone") || null, description: g("description") || null, materials: g("materials") || null, highlights: g("highlights").split("\n").map(x => x.trim()).filter(Boolean), fabric: g("fabric") || null, sizes: g("sizes") || null,
       source: g("source"), sort: +g("sort") || 0, visible: !!f.get("visible"), approved: !!f.get("approved"), is_new: !!f.get("is_new"), featured: !!f.get("featured"), illustrative: g("source") === "web", images: d.images.length || !d.videos.length ? d.images : [{ url: d.videos[0].poster, source: "own", poster: true }].filter(x => x.url), videos: d.videos };
     const ee = $("#ee", m);
     if (!row.code || !row.name) { ee.textContent = "رقم الموديل واسمه مطلوبان"; return; }
