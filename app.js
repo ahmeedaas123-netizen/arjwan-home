@@ -165,7 +165,7 @@ function pc(p, sec) {
   const fin = sec === "bedroom" ? FAM.filter(f => famsOf(p).includes(f.k)).slice(0, 3) : [];
   const lens = sec === "curtain" && u ? `<span class="lens" style="background-image:${bgUrl(u, 900)};background-position:${focus(im, sec)}" aria-hidden="true"></span>` : "";
   return `<a class="pc" href="#/p/${encodeURIComponent(p.code)}">
-    <div class="im">${pic(u, 1400, p.name, "(max-width:900px) 100vw, 800px")}${p.source === "web" ? '<span class="tag">صورة توضيحية</span>' : ""}${(p.videos || []).length ? `<span class="tag vtag">${I.play}فيديو</span>` : ""}${lens}</div>
+    <div class="im">${pic(u, 1400, p.name, "(max-width:900px) 100vw, 800px")}${p.source === "web" ? '<span class="tag">صورة توضيحية</span>' : ""}${(p.videos || []).length ? `<span class="tag vtag">${I.play}فيديو</span>` : sec !== "bedroom" && imgsOf(p).some(i => i.mask) ? `<span class="tag vtag ctag"><i></i>جرّب الألوان</span>` : ""}${lens}</div>
     <div class="t"><div class="r1"><h3>${esc(p.name)}</h3><span class="code">${esc(p.code)}</span></div>
       ${p.description ? `<p class="ds">${esc(p.description)}</p>` : ""}
       ${fin.length ? `<div class="fin">${fin.map(f => `<i style="background:${f.hex}"></i>`).join("")}<span>${esc(p.tone || "")}</span></div>` : `<div class="mt">${cat ? `<span>${esc(cat.name)}</span>` : ""}${p.tone && sec !== "bedroom" ? `<span><b>${esc(p.tone)}</b></span>` : ""}</div>`}
@@ -314,7 +314,7 @@ function product(r) {
         <h3 class="mh">طبّق على</h3><div class="chipr" id="zones"><button type="button" data-z="all" class="on">كل القماش</button><button type="button" data-z="pick">قطعة أختارها من الصورة</button></div>
         <p class="cnote" id="cnote" aria-live="polite"></p>
         <button class="btn line wide" type="button" id="reset" hidden>رجّع الصورة الأصلية</button></div>`
-      : `<div class="blk"><h2>${O.colorsTitle}</h2><p class="sub">${sec === "bedroom" ? O.colorsSub : "اختر اللون اللي يعجبك ونجهّز لك عيّنة القماش."}</p>
+      : `<div class="blk"><h2>${O.colorsTitle}</h2><p class="sub">${sec === "bedroom" ? O.colorsSub : "تغيير اللون في الصورة غير متوفر لهذا التصميم. اختر اللون اللي يعجبك ويوصلنا مع طلبك."}</p>
         <div class="sws" id="sws">${O.colors.map(([n, h]) => `<button class="sw" type="button" data-hex="${h}" data-n="${esc(n)}"><i style="background:${h}"></i>${esc(n)}</button>`).join("")}</div><p class="cnote" id="cnote" aria-live="polite"></p></div>
       <div class="blk"><h2>${O.typesTitle}</h2><div class="chipr" id="types">${(O.types || O.mats.slice(1).map(m => m[1])).map(t => `<button type="button">${esc(t)}</button>`).join("")}</div></div>`}
       ${O.extra ? `<div class="blk"><h2>${O.extraTitle}</h2><div class="chipr" id="extra">${O.extra.map(t => `<button type="button">${esc(t)}</button>`).join("")}</div></div>` : ""}
@@ -329,6 +329,14 @@ function product(r) {
     ${rel.length ? `<section class="rel"><div class="shead"><h2>تصاميم مشابهة</h2>${cat ? `<a class="lnk" href="#/s/${sec}?cat=${encodeURIComponent(cat.slug)}">عرض الكل${I.arr}</a>` : ""}</div><div class="strip">${rel.map(sc).join("")}</div></section>` : ""}
   </div>`;
   $("#abarB").innerHTML = `${I.wa}اطلب هذا التصميم على واتساب`;
+  if (masked && sec !== "bedroom" && "IntersectionObserver" in window) {
+    const mini = document.createElement("button"); mini.id = "mini"; mini.type = "button"; mini.className = "mini"; mini.setAttribute("aria-label", "شوف الصورة كاملة");
+    mini.innerHTML = `<canvas></canvas><span>المعاينة</span>`; app.querySelector(".pg").appendChild(mini);
+    mini.onclick = () => window.scrollTo({ top: 0, behavior: RM.matches ? "auto" : "smooth" });
+    let galVis = true, ctlVis = false; const sync = () => mini.classList.toggle("show", !galVis && ctlVis && matchMedia("(max-width:899px)").matches);
+    new IntersectionObserver(es => { galVis = es[0].isIntersecting; sync(); }, { threshold: 0.15 }).observe($("#stage"));
+    new IntersectionObserver(es => { ctlVis = es[0].isIntersecting; sync(); if (ctlVis) updMini(); }, { threshold: 0 }).observe(app.querySelector(".tryon"));
+  }
 
   // gallery
   const slides = $("#slides"), first = slides.querySelector(".slide > img, .slide > video");
@@ -390,6 +398,15 @@ function updPickNote() {
   n.textContent = parts.length ? "بنرسل اختيارك مع الطلب: " + parts.join("، ") : "نرد عليك ونتفق على المقاس والقماش واللون.";
   const r = $("#reset"); if (r) r.hidden = !active();
 }
+/* phones: the photo is above the controls, so show a small live copy of it while choosing */
+function updMini() {
+  const box = $("#mini"); if (!box || !V) return;
+  const slide = document.querySelector(`.slide[data-i="${V.idx}"]`); if (!slide) return;
+  const src = slide.classList.contains("colored") ? slide.querySelector("canvas") : slide.querySelector("img");
+  const cv = box.querySelector("canvas"), w = src.width || src.naturalWidth, h = src.height || src.naturalHeight; if (!w) return;
+  cv.width = Math.min(900, w); cv.height = Math.round(cv.width * h / w);
+  try { cv.getContext("2d").drawImage(src, 0, 0, cv.width, cv.height); } catch (e) {}
+}
 function resetFabric() {
   V.color = null; V.mat = "original"; V.zone = "all"; V.pieces = null; V.picking = false;
   app.querySelectorAll("#sws .sw").forEach(x => x.classList.remove("on"));
@@ -397,14 +414,15 @@ function resetFabric() {
   app.querySelectorAll("#zones button").forEach(x => x.classList.toggle("on", x.dataset.z === "all"));
   $("#stage").classList.remove("picking");
   document.querySelectorAll(".slide.colored").forEach(s => s.classList.remove("colored"));
-  note(""); updPickNote();
+  note(""); updPickNote(); updMini();
 }
 
 /* the fabric engine: one scene per photo (mask + light bands), then fast re-renders for every choice */
 async function getScene(i) {
   const im = V.imgs[i]; if (!im || !im.mask) return null;
-  const maxW = matchMedia("(max-width:900px)").matches ? 1100 : 1500;
-  if (!V.scenes[i]) V.scenes[i] = FX.scene(C.img(im.url, 1600), im.mask, maxW).catch(e => { console.error(e); return null; });
+  const maxW = matchMedia("(max-width:900px)").matches ? 900 : 1400;
+  const cb = u => u + (u.includes("?") ? "&" : "?") + "cors=1"; // separate cache entry, so Safari never reuses a non-CORS copy
+  if (!V.scenes[i]) V.scenes[i] = FX.scene(cb(C.img(im.url, 1600)), cb(im.mask), maxW).catch(e => { console.error(e); return null; });
   return V.scenes[i];
 }
 function slideCoords(e, slide) { // tap position -> 0..1 in the photo, taking object-fit: cover into account
@@ -443,6 +461,7 @@ async function applyFabric(silent) {
   const cv = slide.querySelector("canvas"); cv.width = sc0.w; cv.height = sc0.h;
   cv.getContext("2d").putImageData(FX.render(sc0, { hex: V.color && V.color.hex, mat: V.mat, zone: V.zone, pieces: V.picking ? V.pieces : null }), 0, 0);
   slide.classList.add("colored");
+  updMini();
   if (!V.picking) note([V.color && `اللون: ${V.color.n}`, matName() && `القماش: ${matName()}`].filter(Boolean).join("، ") + ". المعاينة تقريبية، والعيّنة الحقيقية تشوفها في المعرض.");
 }
 
