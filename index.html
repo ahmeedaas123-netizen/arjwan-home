@@ -3,73 +3,72 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ARJWAN HOME | أرجوان هوم — معرض الكنب وغرف النوم</title>
-<meta name="description" content="معرض أرجوان هوم: كتالوج الكنب والجلسات وغرف النوم والخزائن. تصفّح التصاميم بصور كبيرة واختر اللي يعجبك، ونفصّله لك بالمقاس والقماش واللون.">
+<title>ARJWAN HOME | أرجوان هوم — كنب وخزائن وستائر بالتفصيل</title>
+<meta name="description" content="أرجوان هوم: معرض كنب وجلسات، خزائن وغرف نوم، وستائر، تُفصَّل على مقاس بيتك بالقماش واللون اللي تختاره.">
 <meta property="og:title" content="ARJWAN HOME | أرجوان هوم">
-<meta property="og:description" content="كتالوج الكنب والجلسات وغرف النوم والخزائن">
-<meta name="theme-color" content="#f4f0ea">
+<meta property="og:description" content="كنب وجلسات، خزائن وغرف نوم، وستائر بالتفصيل">
+<meta name="theme-color" content="#f8f5ef">
 <meta name="view-transition" content="same-origin">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&family=IBM+Plex+Sans+Arabic:wght@400;500&family=Reem+Kufi:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cormorant+Garamond:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@300;400;500&display=swap" rel="stylesheet">
 <link rel="preconnect" href="https://images.unsplash.com"><link rel="preconnect" href="https://tqicoqpasiknbwlylaxw.supabase.co">
-<link rel="stylesheet" href="catalog.css?v=10">
+<link rel="stylesheet" href="catalog.css?v=20">
 </head>
 <body>
 <header class="hdr" id="hdr">
-  <div class="wrap">
-    <a class="logo" href="#/" aria-label="أرجوان هوم — الرئيسية"><span id="logoImg"></span><span class="wm"><b>ARJWAN HOME</b><small>أرجوان هوم</small></span></a>
-    <nav class="hnav" aria-label="القائمة">
+  <div class="hin">
+    <a class="logo" href="#/" aria-label="أرجوان هوم، الرئيسية"><span id="logoImg"></span><span class="wm"><b>ARJWAN HOME</b><small>أرجوان هوم</small></span></a>
+    <nav class="hnav" aria-label="الأقسام">
       <a href="#/s/sofa" data-s="sofa">الكنب والجلسات</a>
-      <a href="#/s/bedroom" data-s="bedroom">غرف النوم والخزائن</a>
+      <a href="#/s/bedroom" data-s="bedroom">الخزائن وغرف النوم</a>
       <a href="#/s/curtain" data-s="curtain">الستائر</a>
-      <a href="#/" data-about>عن المعرض</a>
     </nav>
-    <a class="hwa" id="hdrWa" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.5-.3Z"/></svg>تواصل</a>
+    <div class="hact">
+      <a class="hico" href="#/find" aria-label="ابحث عن تصميم"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg></a>
+      <a class="hwa" id="hdrWa" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.5-.3Z"/></svg><span>تواصل</span></a>
+    </div>
   </div>
 </header>
 
 <main id="app"><div class="skel"></div></main>
 
 <footer class="ftr" id="contact">
-  <div class="wrap">
-    <div class="wm"><b>ARJWAN HOME</b><small>أرجوان هوم — كنب وجلسات، غرف نوم وخزائن، تفصيل بالمقاس.</small></div>
-    <div>
+  <div class="fin">
+    <div class="fwm"><b>ARJWAN HOME</b><p>أرجوان هوم. كنب وجلسات، خزائن وغرف نوم، وستائر، كلها تُفصَّل على مقاس بيتك.</p></div>
+    <div class="fcol">
       <h3>تواصل معنا</h3>
-      <div>واتساب المعرض</div>
-      <a class="num" id="ftWa" href="#" target="_blank" rel="noopener"></a><br>
+      <a class="num" id="ftWa" href="#" target="_blank" rel="noopener" dir="ltr"></a>
       <a class="btn" id="ftWaB" href="#" target="_blank" rel="noopener">راسلنا على واتساب</a>
     </div>
-    <nav aria-label="الأقسام">
+    <nav class="fcol" aria-label="الأقسام">
       <h3>الأقسام</h3>
       <a href="#/s/sofa">الكنب والجلسات</a>
-      <a href="#/s/bedroom">غرف النوم والخزائن</a>
+      <a href="#/s/bedroom">الخزائن وغرف النوم</a>
       <a href="#/s/curtain">الستائر</a>
+      <a href="#/find">البحث في التصاميم</a>
     </nav>
   </div>
 </footer>
 
 <nav class="bnav" id="bnav" aria-label="الأقسام">
   <a href="#/s/sofa" data-s="sofa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 11V8a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v3"/><path d="M2 13a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v4H2z"/><path d="M5 17v2M19 17v2"/></svg><span>الكنب والجلسات</span></a>
-  <a href="#/s/bedroom" data-s="bedroom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 18V7M21 18v-5a3 3 0 0 0-3-3h-7v8"/><path d="M3 14h18"/><circle cx="7" cy="11" r="1.6"/><path d="M3 18v1.5M21 18v1.5"/></svg><span>غرف النوم والخزائن</span></a>
+  <a href="#/s/bedroom" data-s="bedroom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="17" rx="1"/><path d="M12 3v17M10 11v2M14 11v2M6 20v1.5M18 20v1.5"/></svg><span>الخزائن وغرف النوم</span></a>
   <a href="#/s/curtain" data-s="curtain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h20"/><path d="M4 3v18M20 3v18"/><path d="M4 3c0 6 3 9 5 10-2 2-3 5-3 8"/><path d="M20 3c0 6-3 9-5 10 2 2 3 5 3 8"/></svg><span>الستائر</span></a>
 </nav>
 
 <div class="abar" id="abar"><button class="btn" id="abarB" type="button"></button></div>
 
 <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="عرض الصور">
-  <div class="bar"><span id="lbN"></span><button class="x" id="lbX" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="bar"><span id="lbN"></span><button class="x" id="lbX" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="ls" id="lbS"></div>
-  <div class="hint">اضغط على الصورة للتكبير، واسحب للتنقل بين الصور</div>
+  <div class="hint">اضغط على الصورة للتكبير، واسحب للتنقل</div>
 </div>
 
 <div class="fp" id="fp" role="dialog" aria-modal="true" aria-label="معاينة القماش"><div class="box" id="fpB"></div></div>
 
-<!-- fabric try-on sheet (kept for when the try-on tool is switched on) -->
-<div id="sheet" hidden><div id="ctabs"></div><div id="swgrid"></div><button id="shReset" type="button"></button></div>
-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=10"></script>
-<script src="recolor.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="config.js?v=20"></script>
+<script src="recolor.js?v=20"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>

@@ -1,14 +1,17 @@
 {
 const C = window.ARJ, sb = C.sb, esc = C.esc, $ = s => document.querySelector(s), R = window.Recolor;
 const app = $("#app");
-const S = { cats: [], prods: [], cols: [], fabs: [], links: [], settings: { whatsapp: "966546745618", tagline: "مساحتك تستاهل قطعة تُفصَّل لها", show_unapproved: true }, loaded: false };
+const S = { cats: [], prods: [], cols: [], fabs: [], links: [], settings: { whatsapp: "966546745618", tagline: "بيتك، بمقاسك وذوقك", show_unapproved: true }, loaded: false };
+const RM = matchMedia("(prefers-reduced-motion: reduce)");
 
 const I = {
   play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>',
-  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
-  prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
-  next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>',
-  zoom: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M11 8v6M8 11h6"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
+  arr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>',
+  prev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
+  next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>',
+  zoom: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2M11 8v6M8 11h6"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg>',
   wa: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.5-.3Z"/></svg>'
 };
 const waNum = () => String(S.settings.whatsapp || "").replace(/\D/g, "");
@@ -16,52 +19,82 @@ const baseUrl = () => location.origin + location.pathname;
 const waLink = (text, num) => `https://wa.me/${num ?? waNum()}?text=${encodeURIComponent(text)}`;
 const byCode = code => S.prods.find(p => p.code === code);
 const catOf = p => S.cats.find(c => c.id === p.category_id);
+const imgsOf = p => (p && p.images || []).filter(i => !i.poster);
 const firstImg = p => (p && p.images && p.images[0] && p.images[0].url) || "";
-const FABRIC_ON = false; // تجربة القماش على الصورة — تُفعَّل لاحقاً
-const hasMask = p => FABRIC_ON && (p.images || []).some(i => i.mask);
 const fabById = id => S.fabs.find(f => f.id === id);
 const colOf = f => S.cols.find(c => c.id === f.collection_id);
-const swStyle = f => f.image_url ? `background-image:url('${esc(C.img(f.image_url, 400))}');background-color:${esc(f.color)}` : `background:${esc(f.color)}`;
 const nCount = n => n + " " + (n > 2 && n < 11 ? "تصاميم" : "تصميم");
 function dataURLtoBlob(u) { const [h, d] = u.split(","); const bin = atob(d); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: h.match(/:(.*?);/)[1] }); }
-
-/* image tag: fades in when loaded; srcset for Unsplash images */
 const pic = (u, w, alt, sizes, eager) => u ? `<img src="${esc(C.img(u, w))}" ${C.srcset(u) ? `srcset="${esc(C.srcset(u))}" sizes="${sizes || "100vw"}"` : ""} alt="${esc(alt || "")}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" onload="this.classList.add('ok')" onerror="this.classList.add('ok')">` : "";
-const settleImgs = root => (root || document).querySelectorAll(".im img").forEach(i => { if (i.complete && i.naturalWidth) i.classList.add("ok"); });
+const settleImgs = root => (root || document).querySelectorAll(".im img, .slide img").forEach(i => { if (i.complete && i.naturalWidth) i.classList.add("ok"); });
+/* where the fabric sits in the photo (from the fabric mask), used for close-up crops */
+const focus = (im, sec) => im && im.fc ? `${im.fc[0]}% ${im.fc[1]}%` : sec === "curtain" ? "35% 40%" : sec === "bedroom" ? "62% 45%" : "50% 66%";
+const bgUrl = (u, w) => `url('${esc(C.img(u, w))}')`;
 
-/* ---------- sections ---------- */
+/* ---------- the three sections ---------- */
 const SECS = {
-  sofa: { name: "الكنب والجلسات", intro: "أطقم ومجالس وزوايا وجلسات، مودرن وكلاسيك. كل تصميم نفصّله على مقاس مساحتك.", key: "sofa_cover_url" },
-  bedroom: { name: "غرف النوم والخزائن", intro: "غرف نوم متكاملة وخزائن ودواليب تُصمَّم على مقاس جدارك.", key: "bedroom_cover_url" },
-  curtain: { name: "الستائر", intro: "ستائر مودرن وكلاسيك وويفي، تُفصَّل على مقاس نوافذك وجدرانك بالقماش اللي تختاره.", key: "curtain_cover_url" }
+  sofa: { name: "الكنب والجلسات", short: "الكنب", intro: "أطقم، زوايا، جلسات عائلية ومجالس. كل تصميم يُفصَّل على مقاس مساحتك وبالقماش اللي تختاره.", key: "sofa_cover_url", meta: ["مودرن وكلاسيك", "زوايا ومجالس", "أكثر من قماش ولون"] },
+  bedroom: { name: "الخزائن وغرف النوم", short: "الخزائن", intro: "خزائن للسقف، غرف ملابس، وغرف نوم متكاملة بتشطيبات خشب وزجاج وإضاءة، على مقاس جدارك.", key: "bedroom_cover_url", meta: ["خزائن وغرف ملابس", "تشطيبات خشب وزجاج", "تقسيم داخلي حسب طلبك"] },
+  curtain: { name: "الستائر", short: "الستائر", intro: "ستائر ويفي ومودرن وكلاسيك وشفافة، تُفصَّل على مقاس نوافذك وجدرانك.", key: "curtain_cover_url", meta: ["شفافة ومعتمة", "ويفي وكلاسيك", "مكتبة أقمشة"] }
 };
-const other = s => s === "sofa" ? "bedroom" : "sofa";
+const SEC_KEYS = Object.keys(SECS);
 const secOfCat = c => (c && c.section) || "sofa";
 const secOfProd = p => secOfCat(catOf(p));
 const secProds = sec => S.prods.filter(p => secOfProd(p) === sec);
 const secCats = sec => S.cats.filter(c => secOfCat(c) === sec && S.prods.some(p => p.category_id === c.id));
 function secCover(sec) {
   if (S.settings[SECS[sec].key]) return S.settings[SECS[sec].key];
-  if (sec !== "sofa") { const own = secProds(sec).find(p => p.source === "own"); return firstImg(own) || firstImg(secProds(sec)[0]) || "https://images.unsplash.com/photo-1633505650701-6104c4fc72c2"; }
-  if (false) { const own = secProds("bedroom").find(p => p.source === "own"); return firstImg(own) || firstImg(secProds("bedroom")[0]) || "https://images.unsplash.com/photo-1633505650701-6104c4fc72c2"; }
-  return firstImg(byCode("AR-049")) || firstImg(S.prods.find(p => p.featured && p.source === "own")) || firstImg(S.prods[0]);
+  const pref = { sofa: "AR-049", bedroom: "AH-169", curtain: "AH-205" }[sec];
+  const list = secProds(sec);
+  return firstImg(byCode(pref)) || firstImg(list.find(p => p.source === "own")) || firstImg(list[0]) || "";
 }
-/* plain-language details: show what the admin entered, otherwise what is true for every made-to-order piece */
+
+/* colour families, read from the colour written on each design */
+const FAM = [
+  { k: "white", n: "أبيض وعاجي", hex: "#f2eee6", w: ["أبيض", "عاجي", "اوف وايت", "أوف وايت"] },
+  { k: "cream", n: "كريمي وبيج", hex: "#d8c6a6", w: ["كريمي", "بيج", "رملي", "كتاني", "ذهبي"] },
+  { k: "grey", n: "رمادي", hex: "#a09b95", w: ["رمادي", "فضي"] },
+  { k: "brown", n: "بني وخشبي", hex: "#7b5b41", w: ["بني", "خشب", "عسلي", "جوزي", "شوكولا", "تربي", "تُربي", "برونزي"] },
+  { k: "dark", n: "أسود وفحمي", hex: "#2e2c2b", w: ["أسود", "فحمي", "داكن", "غامق"] },
+  { k: "blue", n: "كحلي وأزرق", hex: "#2f3a56", w: ["كحلي", "أزرق", "نيلي"] },
+  { k: "green", n: "زيتي وأخضر", hex: "#6c6d49", w: ["زيتي", "أخضر", "زيتون", "فيروزي"] },
+  { k: "red", n: "عنابي ووردي", hex: "#77303b", w: ["عنابي", "أحمر", "وردي", "أرجواني", "موف"] }
+];
+const famsOf = p => { const t = (p.tone || "") + " " + (p.name || ""); return FAM.filter(f => f.w.some(w => t.includes(w))).map(f => f.k); };
+
+/* what the customer can choose on each design */
+const OPT = {
+  sofa: {
+    colorsTitle: "جرّب لون القماش", colorsSub: "اختر لون ويتغيّر لون الكنب في الصورة.",
+    colors: [["عاجي", "#ebe4d6"], ["رملي", "#c9b291"], ["تُربي", "#a08d79"], ["رمادي فاتح", "#b8b4ae"], ["فحمي", "#4b4846"], ["زيتي", "#6a6a45"], ["كحلي", "#2c3958"], ["عنابي", "#6d2a35"], ["أرجواني", "#5a3550"]],
+    typesTitle: "نوع القماش", types: ["بوكليه", "مخمل", "كتان", "شانيل", "جلد"]
+  },
+  curtain: {
+    colorsTitle: "جرّب لون الستارة", colorsSub: "اختر لون ويتغيّر لون الستارة في الصورة.",
+    colors: [["أبيض", "#f3f0e9"], ["كتاني", "#d7cab3"], ["رملي", "#c0a885"], ["رمادي", "#9b9792"], ["رمادي غامق", "#5c5956"], ["بني", "#6c513b"], ["كحلي", "#26324f"], ["زيتي", "#68684a"]],
+    typesTitle: "نوع القماش ودرجة الشفافية", types: ["شيفون شفاف", "كتان نصف شفاف", "مخمل معتم", "بلاك أوت"]
+  },
+  bedroom: {
+    colorsTitle: "التشطيب واللون", colorsSub: "اختر التشطيب اللي يناسب غرفتك، ونرسل لك عيّنته.",
+    colors: [["أبيض مطفي", "#efece6"], ["كريمي", "#e2d6c1"], ["رمادي فاتح", "#bcb7b0"], ["خشب طبيعي", "#b38c62"], ["جوزي", "#6b4a32"], ["أسود مطفي", "#2b2a29"]],
+    typesTitle: "نوع الأبواب", types: ["أبواب مفصلية", "أبواب سحاب", "زجاج بإطار", "بدون أبواب"]
+  }
+};
+
+/* plain-language details per section */
 function specs(p) {
-  const sc = secOfProd(p), bed = sc === "bedroom", cat = catOf(p);
-  if (sc === "curtain") return [["النوع", cat ? cat.name : ""], ["اللون في الصورة", p.tone || ""], ["القماش", p.fabric || "تختاره من مكتبة أقمشة الستائر في المعرض"], ["الخامات والتفاصيل", p.materials || ""], ["المقاس", p.sizes || "تُفصَّل على مقاس النافذة أو الجدار"]].filter(r => r[1]);
-  return [
-    ["النوع", cat ? cat.name : ""],
-    ["اللون في الصورة", p.tone || ""],
-    [bed ? "الخامة" : "القماش", p.fabric || (bed ? "الخشب واللون حسب اختيارك" : "تختاره من مكتبة الأقمشة في المعرض")],
-    ["الخامات والتفاصيل", p.materials || ""],
-    ["المقاس", p.sizes || (bed ? "يُصمَّم على مقاس الغرفة" : "يُفصَّل على مقاس مساحتك")]
-  ].filter(r => r[1]);
+  const sc = secOfProd(p), cat = catOf(p), t = (p.name || "") + " " + (p.description || "") + " " + (cat ? cat.name : "");
+  if (sc === "curtain") {
+    const sheer = /شفاف|شيفون|Sheer/i.test(t), black = /بلاك|معتم/.test(t);
+    return [["النوع", cat ? cat.name : ""], ["اللون في الصورة", p.tone || ""], ["القماش", p.fabric || (sheer ? "شيفون خفيف" : "تختاره من مكتبة أقمشة الستائر")], ["الشفافية", sheer ? "شفافة، تُدخل الضوء وتحفظ الخصوصية في النهار" : black ? "معتمة، تحجب الضوء" : "نصف شفافة، ويمكن إضافة بطانة بلاك أوت"], ["المقاس", p.sizes || "تُفصَّل على مقاس النافذة أو الجدار"]].filter(r => r[1]);
+  }
+  if (sc === "bedroom") return [["النوع", cat ? cat.name : ""], ["اللون في الصورة", p.tone || ""], ["التشطيب", p.fabric || "خشب، مطفي أو لامع، حسب اختيارك"], ["التفاصيل", p.materials || ""], ["المقاس", p.sizes || "يُصمَّم على مقاس الجدار والغرفة"]].filter(r => r[1]);
+  return [["النوع", cat ? cat.name : ""], ["اللون في الصورة", p.tone || ""], ["القماش", p.fabric || "تختاره من مكتبة الأقمشة في المعرض"], ["التفاصيل", p.materials || ""], ["المقاس", p.sizes || "يُفصَّل على مقاس مساحتك"]].filter(r => r[1]);
 }
 
 /* ---------- data ---------- */
 async function load() {
-  try { const c = sessionStorage.getItem("arj_data6"); if (c) { Object.assign(S, JSON.parse(c)); S.loaded = true; chrome(); render(); } } catch (e) {}
+  try { const c = sessionStorage.getItem("arj_data7"); if (c) { Object.assign(S, JSON.parse(c)); S.loaded = true; chrome(); render(); } } catch (e) {}
   const [c, p, s, fc, fb, pc] = await Promise.all([
     sb.from("categories").select("*").order("sort"),
     sb.from("products").select("id,code,name,category_id,description,fabric,sizes,materials,videos,highlights,is_new,featured,illustrative,source,approved,sort,images,tone,created_at").order("sort").order("created_at"),
@@ -71,7 +104,7 @@ async function load() {
     sb.from("product_collections").select("*")
   ]);
   if (c.error || p.error) {
-    if (!S.loaded) app.innerHTML = `<div class="wrap empty"><h3>تعذّر تحميل المعرض</h3><p>تأكد من اتصال الإنترنت ثم أعد المحاولة.</p><br><button class="btn" onclick="location.reload()">إعادة المحاولة</button></div>`;
+    if (!S.loaded) app.innerHTML = `<div class="empty"><h3>تعذّر تحميل المعرض</h3><p>تأكد من اتصال الإنترنت وحاول مرة ثانية.</p><button class="btn" onclick="location.reload()">حاول مرة ثانية</button></div>`;
     return;
   }
   (s.data || []).forEach(r => S.settings[r.key] = r.value);
@@ -79,13 +112,13 @@ async function load() {
   S.cats = c.data; S.prods = p.data.filter(x => showAll || x.source !== "web" || x.approved);
   S.cols = fc.data || []; S.fabs = fb.data || []; S.links = pc.data || [];
   S.loaded = true;
-  try { sessionStorage.setItem("arj_data6", JSON.stringify({ cats: S.cats, prods: S.prods, cols: S.cols, fabs: S.fabs, links: S.links, settings: S.settings })); } catch (e) {}
+  try { sessionStorage.setItem("arj_data7", JSON.stringify({ cats: S.cats, prods: S.prods, cols: S.cols, fabs: S.fabs, links: S.links, settings: S.settings })); } catch (e) {}
   chrome(); render(true);
 }
 function chrome() {
-  const n = waNum(), l = waLink("السلام عليكم، أتواصل معكم من كتالوج أرجوان هوم.");
+  const l = waLink("السلام عليكم، أتواصل معكم من كتالوج أرجوان هوم.");
   ["#hdrWa", "#ftWa", "#ftWaB"].forEach(s => { const a = $(s); if (a) a.href = l; });
-  $("#ftWa").textContent = "+" + n;
+  $("#ftWa").textContent = "+" + waNum();
   if (S.settings.logo_url) $("#logoImg").innerHTML = `<img src="${esc(S.settings.logo_url)}" alt="">`;
 }
 
@@ -96,108 +129,146 @@ function parse() {
   return { name: parts[0] || "home", arg: parts[1], q: new URLSearchParams(qs || "") };
 }
 let lastKey = "", curSec = "";
-const RT = () => ({ home, s: section, all, c: catView, p: product });
 function render(refresh) {
   if (!S.loaded) return;
-  const r = parse(), key = location.hash;
-  if (refresh && r.name === "p" && lastKey === key) return;
+  let r = parse();
+  // old links keep working
+  if (r.name === "c") { const c = S.cats.find(x => x.slug === r.arg); history.replaceState(null, "", `#/s/${secOfCat(c)}${c ? "?cat=" + encodeURIComponent(c.slug) : ""}`); r = parse(); }
+  if (r.name === "all") { history.replaceState(null, "", `#/s/${SECS[r.q.get("sec")] ? r.q.get("sec") : "sofa"}`); r = parse(); }
+  const key = location.hash;
+  if (refresh && (r.name === "p" || r.name === "s" || r.name === "find") && lastKey === key) return;
   if (lastKey && !refresh) try { sessionStorage.setItem("arj_sc_" + lastKey, scrollY); } catch (e) {}
   closeLb();
   const go = () => {
-    curSec = r.name === "s" ? (SECS[r.arg] ? r.arg : "sofa") : r.name === "c" ? secOfCat(S.cats.find(x => x.slug === r.arg)) : r.name === "p" && byCode(r.arg) ? secOfProd(byCode(r.arg)) : r.name === "all" ? (SECS[r.q.get("sec")] ? r.q.get("sec") : "sofa") : "";
+    curSec = r.name === "s" ? (SECS[r.arg] ? r.arg : "sofa") : r.name === "p" && byCode(r.arg) ? secOfProd(byCode(r.arg)) : "";
     document.body.classList.toggle("pp", r.name === "p");
-    (RT()[r.name] || home)(r); markNav(); settleImgs(app);
+    ({ home, s: section, p: product, find }[r.name] || home)(r); markNav(); settleImgs(app);
     if (key !== lastKey) { let y = 0; try { y = +sessionStorage.getItem("arj_sc_" + key) || 0; } catch (e) {} scrollTo(0, r.name === "p" ? 0 : y); }
     lastKey = key;
   };
-  if (!refresh && lastKey && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(go); else go();
+  if (!refresh && lastKey && document.startViewTransition && !RM.matches) document.startViewTransition(go); else go();
 }
 addEventListener("hashchange", () => render());
 function markNav() { document.querySelectorAll("#bnav a, .hnav a[data-s]").forEach(a => a.classList.toggle("on", a.dataset.s === curSec)); }
 addEventListener("scroll", () => $("#hdr").classList.toggle("line", scrollY > 8), { passive: true });
-document.querySelector(".hnav [data-about]").onclick = e => { e.preventDefault(); const go = () => { const a = $("#about"); if (a) a.scrollIntoView({ behavior: "smooth" }); }; if (parse().name !== "home") { location.hash = "#/"; setTimeout(go, 400); } else go(); };
 
-/* ---------- product card ---------- */
-function card(p, big) {
-  const u = firstImg(p), cat = catOf(p);
-  return `<a class="card" href="#/p/${encodeURIComponent(p.code)}">
-    <div class="im">${pic(u, 1200, p.name, big ? "(max-width:760px) 82vw, 460px" : "(max-width:760px) 100vw, 620px")}${p.source === "web" ? '<span class="tag">صورة توضيحية</span>' : ""}${(p.videos || []).length ? `<span class="tag vtag">${I.play}فيديو</span>` : ""}</div>
+/* ---------- cards ---------- */
+// small card for strips
+function sc(p) {
+  return `<a class="sc" href="#/p/${encodeURIComponent(p.code)}"><div class="im">${pic(firstImg(p), 900, p.name, "(max-width:760px) 78vw, 420px")}${p.source === "web" ? '<span class="tag">صورة توضيحية</span>' : ""}</div>
+    <div class="t"><h3>${esc(p.name)}</h3><span class="code">${esc(p.code)}</span></div></a>`;
+}
+// editorial card, shaped by its section
+function pc(p, sec) {
+  const im = imgsOf(p)[0] || (p.images || [])[0], u = im && im.url, cat = catOf(p);
+  const fin = sec === "bedroom" ? FAM.filter(f => famsOf(p).includes(f.k)).slice(0, 3) : [];
+  const lens = sec === "curtain" && u ? `<span class="lens" style="background-image:${bgUrl(u, 900)};background-position:${focus(im, sec)}" aria-hidden="true"></span>` : "";
+  return `<a class="pc" href="#/p/${encodeURIComponent(p.code)}">
+    <div class="im">${pic(u, 1400, p.name, "(max-width:900px) 100vw, 800px")}${p.source === "web" ? '<span class="tag">صورة توضيحية</span>' : ""}${(p.videos || []).length ? `<span class="tag vtag">${I.play}فيديو</span>` : ""}${lens}</div>
     <div class="t"><div class="r1"><h3>${esc(p.name)}</h3><span class="code">${esc(p.code)}</span></div>
       ${p.description ? `<p class="ds">${esc(p.description)}</p>` : ""}
-      <div class="mt">${cat ? `<div><span>النوع </span>${esc(cat.name)}</div>` : ""}${p.tone ? `<div><span>اللون </span>${esc(p.tone)}</div>` : ""}</div></div></a>`;
+      ${fin.length ? `<div class="fin">${fin.map(f => `<i style="background:${f.hex}"></i>`).join("")}<span>${esc(p.tone || "")}</span></div>` : `<div class="mt">${cat ? `<span>${esc(cat.name)}</span>` : ""}${p.tone && sec !== "bedroom" ? `<span><b>${esc(p.tone)}</b></span>` : ""}</div>`}
+    </div></a>`;
 }
 
 /* ---------- home ---------- */
 function home() {
   const hero = S.settings.hero_url || secCover("sofa");
-  const feat = S.prods.filter(p => p.featured).slice(0, 8);
-  const door = sec => { const n = secProds(sec).length; return `<a class="door" href="#/s/${sec}"><div class="im">${pic(secCover(sec), 1400, "", "(max-width:760px) 100vw, 620px")}</div>
-    <div class="t"><h2>${SECS[sec].name}</h2><p>${SECS[sec].intro}</p><span class="tl">${n ? "شاهد " + nCount(n) : "تعرّف على القسم"}</span></div></a>`; };
-  app.innerHTML = `
-  <section class="hero"><div class="im">${pic(hero, 1800, "", "100vw", true)}</div>
-    <div class="cap"><div class="wrap"><h1>${esc(S.settings.tagline || "مساحتك تستاهل قطعة تُفصَّل لها")}</h1>
-      <p>تصفّح تصاميم أرجوان هوم، واختر اللي يعجبك، ونفصّله لك بالمقاس والقماش واللون.</p>
-      <a class="btn light" href="#doors" id="toDoors">ابدأ التصفّح</a></div></div></section>
-  <section class="doors" id="doors">${door("sofa")}${door("bedroom")}${door("curtain")}</section>
-  ${feat.length ? `<section class="feat"><div class="wrap head"><div><h2>مختارات من المعرض</h2><p>تصاميم نفّذناها ونحبها</p></div></div>
-    <div class="strip">${feat.map(p => card(p, true)).join("")}</div></section>` : ""}
-  <section class="about" id="about"><div class="wrap"><div class="in">
-    <h2>عن أرجوان هوم</h2>
-    <p>معرض يفصّل الكنب والمجالس وغرف النوم والخزائن. تختار التصميم من الكتالوج، ونتفق معك على المقاس والقماش واللون، ونصنعه لبيتك.</p>
-    <ul class="facts">
-      <li><b>تفصيل بالمقاس</b><span>كل قطعة تُصنع على مقاس مجلسك أو غرفتك.</span></li>
-      <li><b>تختار القماش واللون</b><span>مكتبة أقمشة وألوان في المعرض تختار منها بنفسك.</span></li>
-      <li><b>مودرن وكلاسيك</b><span>أطقم ومجالس وزوايا وجلسات عربية، وغرف نوم وخزائن.</span></li>
-    </ul></div></div></section>`;
-  $("#toDoors").onclick = e => { e.preventDefault(); $("#doors").scrollIntoView({ behavior: "smooth" }); };
-}
-
-/* ---------- section page ---------- */
-function section(r) {
-  const sec = SECS[r.arg] ? r.arg : "sofa", list = secProds(sec), cats = secCats(sec);
-  if (!list.length) {
-    app.innerHTML = `<section class="soon"><div class="im">${pic(secCover(sec), 1400, "", "100vw", true)}</div>
-      <div class="wrap"><h1>${SECS[sec].name}</h1><p>تصاميم هذا القسم تنزل هنا قريباً. وإذا تبي تفصّل الحين، أرسل لنا وش تحتاج.</p>
-      <a class="btn wide" target="_blank" rel="noopener" href="${esc(waLink("السلام عليكم، أبي أستفسر عن " + SECS[sec].name + " من أرجوان هوم."))}">${I.wa}اسألنا على واتساب</a>
-      <a class="btn line wide" href="#/s/${other(sec)}">تصفّح ${SECS[other(sec)].name}</a></div></section>`;
-    return;
-  }
-  app.innerHTML = `<div class="wrap">
-    <div class="sp-top"><h1>${SECS[sec].name}</h1><p>${SECS[sec].intro}</p></div>
-    <div class="rows">${cats.map(c => {
-      const ps = S.prods.filter(p => p.category_id === c.id), u = firstImg(ps.find(p => p.source === "own") || ps[0]);
-      return `<a class="rowc" href="#/c/${esc(c.slug)}"><div class="im">${pic(u, 1200, "", "(max-width:760px) 100vw, 620px")}</div><div class="t"><h2>${esc(c.name)}</h2><span>${nCount(ps.length)}</span></div></a>`;
-    }).join("")}</div>
-    <div class="sp-all"><a class="btn line wide" href="#/all?sec=${sec}">كل ${SECS[sec].name} (${list.length})</a></div></div>`;
-}
-
-/* ---------- catalogue ---------- */
-function catView(r) { all({ q: new URLSearchParams("cat=" + (r.arg || "")) }); }
-function all(r) {
-  const c0 = S.cats.find(x => x.slug === r.q.get("cat")), sec = c0 ? secOfCat(c0) : (SECS[r.q.get("sec")] ? r.q.get("sec") : "sofa");
-  let cat = c0 ? c0.slug : "";
-  app.innerHTML = `<div class="cat-top wrap"><a class="back" href="#/s/${sec}">${I.back}${SECS[sec].name}</a><h1 id="ttl"></h1><p class="n" id="cnt"></p></div>
-    <nav class="chips" aria-label="الأنواع"><div class="wrap" id="tabs"><a href="#" data-cat="">الكل</a>${secCats(sec).map(c => `<a href="#" data-cat="${esc(c.slug)}">${esc(c.name)}</a>`).join("")}</div></nav>
-    <div class="wrap"><div class="grid" id="res"></div></div>`;
-  const draw = () => {
-    const cc = S.cats.find(x => x.slug === cat);
-    const list = S.prods.filter(p => cc ? p.category_id === cc.id : secOfProd(p) === sec);
-    $("#res").innerHTML = list.length ? list.map(p => card(p)).join("") : `<div class="empty" style="grid-column:1/-1"><h3>تصاميم هذا النوع تنزل قريباً</h3><p>تصفّح الأنواع الأخرى حالياً.</p></div>`;
-    settleImgs($("#res"));
-    $("#ttl").textContent = cc ? cc.name : SECS[sec].name; $("#cnt").textContent = nCount(list.length);
-    document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.cat === cat));
-    const nh = cat ? "#/c/" + encodeURIComponent(cat) : "#/all?sec=" + sec;
-    if (location.hash !== nh) { history.replaceState(null, "", nh); lastKey = nh; }
+  const feat = (S.prods.filter(p => p.featured).length ? S.prods.filter(p => p.featured) : S.prods.filter(p => p.source === "own")).slice(0, 10);
+  const room = sec => {
+    const list = secProds(sec), cats = secCats(sec);
+    return `<a class="room" href="#/s/${sec}"><div class="im">${pic(secCover(sec), 1600, SECS[sec].name, "(max-width:900px) 100vw, 800px")}</div>
+      <div class="t"><h2>${SECS[sec].name}</h2><p>${SECS[sec].intro}</p>
+        <div class="meta">${(cats.length ? cats.slice(0, 4).map(c => c.name) : SECS[sec].meta).map(m => `<span>${esc(m)}</span>`).join("")}</div>
+        <span class="lnk">${list.length ? "تصفّح " + nCount(list.length) : "تعرّف على القسم"}${I.arr}</span></div></a>`;
   };
-  document.querySelectorAll("#tabs a").forEach(a => a.onclick = e => {
-    e.preventDefault(); if (cat === a.dataset.cat) return; cat = a.dataset.cat;
-    const y = Math.min(scrollY, $(".chips").offsetTop - parseInt(getComputedStyle(document.documentElement).getPropertyValue("--hdr")));
-    const t = () => { draw(); scrollTo(0, Math.max(0, y)); };
-    document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches ? document.startViewTransition(t) : t();
-    a.scrollIntoView({ inline: "center", block: "nearest" });
-  });
-  draw();
-  const on = $("#tabs a.on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
+  // close-up tiles from real photos
+  const matSrc = [
+    ["أقمشة الكنب", "بوكليه، مخمل، كتان وشانيل", "sofa", ["AH-163", "AH-157", "AR-049"]],
+    ["أقمشة الستائر", "شيفون، كتان، مخمل وبلاك أوت", "curtain", ["AH-211", "AH-200", "AH-197"]],
+    ["الخشب والتشطيبات", "مطفي، لامع، وخشب طبيعي", "bedroom", ["AH-174", "AH-176", "AH-184"]],
+    ["الزجاج والإضاءة", "أبواب زجاج بإطار وإضاءة مخفية", "bedroom", ["AH-185", "AH-177", "AH-173"]]
+  ].map(([n, s, sec, codes]) => { const p = codes.map(byCode).find(Boolean); const im = p && imgsOf(p)[0]; return im ? `<a class="mat" href="#/p/${encodeURIComponent(p.code)}" style="background-image:${bgUrl(im.url, 1200)};background-position:${focus(im, sec)}"><span>${n}<small>${s}</small></span></a>` : ""; }).join("");
+  app.innerHTML = `
+  <section class="hero"><div class="im">${pic(hero, 2000, "", "100vw", true)}</div>
+    <div class="cap"><h1>${esc(S.settings.tagline || "بيتك، بمقاسك وذوقك")}</h1>
+      <p>كنب وجلسات، خزائن وغرف نوم، وستائر. اختر التصميم، ونفصّله لك بالمقاس والقماش واللون.</p>
+      <a class="btn light" href="#rooms" id="toRooms">تصفّح التصاميم</a></div></section>
+  <section class="intro"><h2>ثلاثة أقسام، وكل قطعة تُصنع لبيتك</h2><p>ما عندنا مقاس جاهز. تختار الشكل اللي يعجبك من هنا، وتجي المعرض تختار القماش أو التشطيب، ونفصّله على مقاس مساحتك.</p></section>
+  <section class="rooms" id="rooms">${SEC_KEYS.map(room).join("")}</section>
+  ${feat.length ? `<section class="feat"><div class="wrap shead"><div><h2>من تنفيذ المعرض</h2><p>تصاميم نفّذناها لعملائنا</p></div></div><div class="strip">${feat.map(sc).join("")}</div></section>` : ""}
+  ${matSrc ? `<section class="mats"><div class="wrap"><div class="shead"><div><h2>الخامات والتشطيبات</h2><p>قرّب الصورة وشوف التفاصيل اللي تفرق</p></div></div><div class="mgrid">${matSrc}</div></div></section>` : ""}
+  <section class="about" id="about"><div class="wrap"><div class="in">
+    <div><h2>عن أرجوان هوم</h2><p class="lead">معرض يفصّل الكنب والمجالس، الخزائن وغرف النوم، والستائر. نشتغل معك من اختيار الشكل إلى التركيب في بيتك.</p></div>
+    <ul class="facts">
+      <li><b>تفصيل بالمقاس</b><span>كل قطعة تُصنع على مقاس مجلسك أو جدارك أو نافذتك.</span></li>
+      <li><b>تختار القماش والتشطيب</b><span>مكتبة أقمشة وتشطيبات في المعرض تشوفها وتلمسها بنفسك.</span></li>
+      <li><b>مودرن وكلاسيك</b><span>من الزوايا العصرية إلى المجالس العربية والستائر الكلاسيكية.</span></li>
+      <li><b>نرد عليك على واتساب</b><span>أرسل التصميم اللي عجبك ونتفق على التفاصيل.</span></li>
+    </ul></div></div></section>`;
+  $("#toRooms").onclick = e => { e.preventDefault(); $("#rooms").scrollIntoView({ behavior: RM.matches ? "auto" : "smooth" }); };
+}
+
+/* ---------- section page: categories, search, colour ---------- */
+const norm = s => String(s || "").toLowerCase().replace(/[ًٌٍَُِّْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
+const matchQ = (p, q) => { if (!q) return true; const hay = norm([p.name, p.description, p.tone, p.code, (catOf(p) || {}).name, (p.highlights || []).join(" ")].join(" ")); return norm(q).split(/\s+/).filter(Boolean).every(w => hay.includes(w)); };
+function section(r) {
+  const sec = SECS[r.arg] ? r.arg : "sofa", all = secProds(sec), cats = secCats(sec);
+  let cat = r.q.get("cat") || "", q = r.q.get("q") || "", col = r.q.get("c") || "";
+  const famsHere = FAM.filter(f => all.some(p => famsOf(p).includes(f.k)));
+  app.innerHTML = `
+  <section class="shero"><div class="im">${pic(secCover(sec), 2000, "", "100vw", true)}</div><div class="cap"><h1>${SECS[sec].name}</h1><p>${SECS[sec].intro}</p></div></section>
+  <div class="tools" id="tools">
+    <nav class="cats" id="cats" aria-label="الأنواع"><a href="#" data-cat="">الكل<sup>${all.length}</sup></a>${cats.map(c => `<a href="#" data-cat="${esc(c.slug)}">${esc(c.name)}<sup>${S.prods.filter(p => p.category_id === c.id).length}</sup></a>`).join("")}</nav>
+    <div class="frow"><label class="srch">${I.search}<input id="q" type="search" placeholder="ابحث بالاسم أو اللون أو الرقم" value="${esc(q)}" aria-label="ابحث في ${SECS[sec].name}"></label>
+      ${famsHere.length > 1 ? `<button class="fbtn" id="fbtn" type="button" aria-expanded="false"><i></i>اللون</button>` : ""}</div>
+    <div class="colors" id="colors">${famsHere.map(f => `<button type="button" data-c="${f.k}"><i style="background:${f.hex}"></i>${f.n}</button>`).join("")}</div>
+  </div>
+  <div class="rcount" id="rc"></div>
+  <div class="ed ${sec}" id="res"></div>`;
+  const draw = (scrollTop) => {
+    const cc = S.cats.find(x => x.slug === cat);
+    const list = all.filter(p => (!cc || p.category_id === cc.id) && (!col || famsOf(p).includes(col)) && matchQ(p, q));
+    $("#res").innerHTML = list.length ? list.map(p => pc(p, sec)).join("") : `<div class="empty" style="grid-column:1/-1"><h3>ما لقينا تصميم بهذا البحث</h3><p>جرّب كلمة ثانية أو امسح الفلاتر.</p><button class="btn line" type="button" data-clear>امسح الفلاتر</button></div>`;
+    settleImgs($("#res"));
+    const filtered = cat || col || q;
+    $("#rc").innerHTML = `<span>${nCount(list.length)}${cc ? " في " + esc(cc.name) : ""}</span>${filtered ? `<button type="button" data-clear>امسح الفلاتر</button>` : ""}`;
+    app.querySelectorAll("[data-clear]").forEach(b => b.onclick = () => { cat = ""; col = ""; q = ""; $("#q").value = ""; sync(true); });
+    document.querySelectorAll("#cats a").forEach(a => a.classList.toggle("on", a.dataset.cat === cat));
+    document.querySelectorAll("#colors button").forEach(b => b.classList.toggle("on", b.dataset.c === col));
+    const fb = $("#fbtn"); if (fb) fb.classList.toggle("on", !!col);
+    const ps = new URLSearchParams(); if (cat) ps.set("cat", cat); if (q) ps.set("q", q); if (col) ps.set("c", col);
+    const nh = `#/s/${sec}${ps.toString() ? "?" + ps : ""}`;
+    if (location.hash !== nh) { history.replaceState(null, "", nh); lastKey = nh; }
+    if (scrollTop) { const t = $("#tools").offsetTop - parseInt(getComputedStyle(document.documentElement).getPropertyValue("--hdr")); if (scrollY > t) scrollTo(0, t); }
+  };
+  const sync = st => { const t = () => draw(st); document.startViewTransition && !RM.matches ? document.startViewTransition(t) : t(); };
+  document.querySelectorAll("#cats a").forEach(a => a.onclick = e => { e.preventDefault(); if (cat === a.dataset.cat) return; cat = a.dataset.cat; sync(true); a.scrollIntoView({ inline: "center", block: "nearest" }); });
+  let qt; $("#q").oninput = e => { clearTimeout(qt); qt = setTimeout(() => { q = e.target.value.trim(); draw(false); }, 180); };
+  const fb = $("#fbtn"); if (fb) fb.onclick = () => { const o = $("#colors").classList.toggle("open"); fb.setAttribute("aria-expanded", o); };
+  document.querySelectorAll("#colors button").forEach(b => b.onclick = () => { col = col === b.dataset.c ? "" : b.dataset.c; sync(true); });
+  if (col) $("#colors").classList.add("open");
+  draw(false);
+  const on = $("#cats a.on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
+}
+
+/* ---------- search across all sections ---------- */
+function find(r) {
+  let q = r.q.get("q") || "";
+  app.innerHTML = `<div class="find"><h1>ابحث في التصاميم</h1>
+    <label class="srch">${I.search}<input id="fq" type="search" placeholder="مثلاً: زاوية رمادية، دولاب زجاج، ستارة كحلي" value="${esc(q)}" aria-label="ابحث في كل التصاميم"></label>
+    <div class="sug">${["زاوية", "مجلس", "بوكليه", "دولاب زجاج", "غرفة ملابس", "ويفي", "شيفون", "كحلي"].map(s => `<button type="button">${s}</button>`).join("")}</div></div>
+    <div class="rcount" id="rc"></div><div class="ed sofa" id="res"></div>`;
+  const draw = () => {
+    const list = q ? S.prods.filter(p => matchQ(p, q)) : [];
+    $("#res").innerHTML = q ? (list.length ? list.map(p => pc(p, secOfProd(p))).join("") : `<div class="empty" style="grid-column:1/-1"><h3>ما لقينا نتيجة</h3><p>جرّب كلمة أقصر، أو تصفّح الأقسام.</p></div>`) : "";
+    $("#rc").innerHTML = q ? `<span>${nCount(list.length)}</span>` : "";
+    settleImgs($("#res"));
+    const nh = "#/find" + (q ? "?q=" + encodeURIComponent(q) : ""); if (location.hash !== nh) { history.replaceState(null, "", nh); lastKey = nh; }
+  };
+  let t; $("#fq").oninput = e => { clearTimeout(t); t = setTimeout(() => { q = e.target.value.trim(); draw(); }, 180); };
+  app.querySelectorAll(".sug button").forEach(b => b.onclick = () => { q = b.textContent; $("#fq").value = q; draw(); });
+  draw(); if (!q) setTimeout(() => $("#fq").focus(), 50);
 }
 
 /* ---------- product ---------- */
@@ -205,69 +276,122 @@ let V = null;
 function fabricsFor(p) {
   const ids = S.links.filter(l => l.product_id === p.id).map(l => l.collection_id);
   const cols = ids.length ? S.cols.filter(c => ids.includes(c.id)) : S.cols;
-  const fabs = S.fabs.filter(f => f.image_url && cols.some(c => c.id === f.collection_id)); // only real fabric photos are shown to customers
+  const fabs = S.fabs.filter(f => f.image_url && cols.some(c => c.id === f.collection_id));
   return { cols: cols.filter(c => fabs.some(f => f.collection_id === c.id)), fabs };
 }
 function product(r) {
   const p = byCode(r.arg);
-  if (!p) { app.innerHTML = `<div class="wrap empty"><h3>هذا التصميم غير موجود</h3><p>ربما حُذف أو تغيّر رقمه.</p><br><a class="btn" href="#/">الرجوع للرئيسية</a></div>`; return; }
+  if (!p) { app.innerHTML = `<div class="empty"><h3>هذا التصميم غير موجود</h3><p>يمكن انحذف أو تغيّر رقمه.</p><a class="btn" href="#/">الرئيسية</a></div>`; return; }
   try { const k = "arj_v_" + p.id; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, 1); sb.rpc("add_view", { pid: p.id }).then(() => {}); } } catch (e) {}
-  const cat = catOf(p), imgs = (p.images || []).filter(i => !i.poster), vids = p.videos || [], F = fabricsFor(p), sec = secOfProd(p);
+  const cat = catOf(p), imgs = imgsOf(p), vids = p.videos || [], sec = secOfProd(p), O = OPT[sec], F = fabricsFor(p);
   const media = [...vids.map(v => ({ v })), ...imgs.map(im => ({ im }))], nv = vids.length;
-  V = { p, idx: 0, fabric: null, tried: [], scenes: {}, F };
-  const rel = S.prods.filter(x => x.category_id === p.category_id && x.code !== p.code).slice(0, 8);
+  const masked = imgs.some(i => i.mask);
+  V = { p, sec, idx: 0, color: null, type: null, scenes: {}, imgs, nv, F };
+  const rel = S.prods.filter(x => x.category_id === p.category_id && x.code !== p.code).slice(0, 10);
+  const main = imgs[0];
+  const det = main ? [["", "200%"], ["", "340%"], ["", "340%"]] : [];
+  const fpos = main ? focus(main, sec).split(" ").map(parseFloat) : [50, 50];
+  const detPos = [[fpos[0], fpos[1]], [Math.max(8, fpos[0] - 22), Math.min(92, fpos[1] + 8)], [Math.min(92, fpos[0] + 22), Math.max(8, fpos[1] - 6)]];
   app.innerHTML = `<div class="pg">
-    <div class="gal" id="stage">
-      <div class="slides" id="slides">${media.map((m, i) => m.v ? `<div class="slide vid" data-i="${i}"><video src="${esc(m.v.url)}" ${m.v.poster ? `poster="${esc(m.v.poster)}"` : ""} muted loop playsinline controls preload="${i ? "metadata" : "auto"}" aria-label="فيديو ${esc(p.name)}"></video></div>`
-        : `<div class="slide im" data-i="${i}">${pic(m.im.url, 1800, `${p.name} — صورة ${i - nv + 1}`, "(max-width:900px) 100vw, 760px", !i)}<canvas></canvas></div>`).join("")}</div>
-      ${media.length > 1 ? `<span class="cnt" id="cnt">1 / ${media.length}</span><button class="gnav p" id="gp" aria-label="الصورة السابقة">${I.prev}</button><button class="gnav n" id="gn" aria-label="الصورة التالية">${I.next}</button>` : ""}
-      ${imgs.length ? `<button class="zoomhint" id="zh" aria-label="تكبير الصورة" ${nv ? "hidden" : ""}>${I.zoom}</button>` : ""}
+    <div class="gcol">
+      <div class="gal" id="stage">
+        <div class="slides" id="slides">${media.map((m, i) => m.v ? `<div class="slide vid" data-i="${i}"><video src="${esc(m.v.url)}" ${m.v.poster ? `poster="${esc(m.v.poster)}"` : ""} muted loop playsinline controls preload="${i ? "metadata" : "auto"}" aria-label="فيديو ${esc(p.name)}"></video></div>`
+          : `<div class="slide" data-i="${i}">${pic(m.im.url, 1800, `${p.name}، صورة ${i - nv + 1}`, "(max-width:900px) 100vw, 800px", !i)}<canvas></canvas></div>`).join("")}</div>
+        ${media.length > 1 ? `<span class="cnt" id="cnt">1 / ${media.length}</span><button class="gnav p" id="gp" aria-label="السابقة">${I.prev}</button><button class="gnav n" id="gn" aria-label="التالية">${I.next}</button>` : ""}
+        ${imgs.length ? `<button class="zoomhint" id="zh" aria-label="تكبير الصورة" ${nv ? "hidden" : ""}>${I.zoom}</button>` : ""}
+      </div>
+      ${media.length > 1 ? `<div class="thumbs" id="thumbs">${media.map((m, i) => `<button type="button" data-t="${i}" class="${i ? "" : "on"}" aria-label="صورة ${i + 1}">${m.v ? (m.v.poster ? `<img src="${esc(m.v.poster)}" alt="">` : "") : `<img src="${esc(C.img(m.im.url, 200))}" alt="" loading="lazy">`}</button>`).join("")}</div>` : ""}
     </div>
     <div class="info">
-      ${cat ? `<a class="ct" href="#/c/${esc(cat.slug)}">${esc(cat.name)}</a>` : ""}
+      <div class="crumb"><a href="#/s/${sec}">${SECS[sec].name}</a>${cat ? `${I.next}<a href="#/s/${sec}?cat=${encodeURIComponent(cat.slug)}">${esc(cat.name)}</a>` : ""}</div>
       <h1>${esc(p.name)}</h1><span class="code">${esc(p.code)}</span>
       ${p.description ? `<p class="ds">${esc(p.description)}</p>` : ""}
-      ${(p.highlights || []).length ? `<ul class="hl">${p.highlights.map(h => { const i = h.indexOf(":"); return i > 0 ? `<li><b>${esc(h.slice(0, i))}</b><span>${esc(h.slice(i + 1).trim())}</span></li>` : `<li><span>${esc(h)}</span></li>`; }).join("")}</ul>` : ""}
-      <dl class="specs">${specs(p).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
-      ${p.source === "web" ? '<p class="ill">صورة توضيحية من الإنترنت تعرض فكرة التصميم. ننفّذه لك بالتنسيق مع المعرض.</p>' : ""}
-      <div class="ctab"><button class="btn wide" data-pick type="button">${I.wa}أرسل التصميم على واتساب</button><small>نرد عليك ونتفق على المقاس والقماش واللون.</small></div>
+      ${(p.highlights || []).length ? `<ul class="hl">${p.highlights.map(h => `<li>${esc(h)}</li>`).join("")}</ul>` : ""}
+      <div class="blk"><h2>${O.colorsTitle}</h2><p class="sub">${sec === "bedroom" || !masked ? (sec === "bedroom" ? O.colorsSub : "اختر اللون اللي يعجبك ونجهّز لك عيّنة القماش.") : O.colorsSub}</p>
+        <div class="sws" id="sws">${O.colors.map(([n, h]) => `<button class="sw" type="button" data-hex="${h}" data-n="${esc(n)}"><i style="background:${h}"></i>${esc(n)}</button>`).join("")}</div>
+        <p class="cnote" id="cnote" aria-live="polite"></p></div>
+      <div class="blk"><h2>${O.typesTitle}</h2><div class="chipr" id="types">${O.types.map(t => `<button type="button">${esc(t)}</button>`).join("")}</div></div>
+      <div class="blk"><h2>التفاصيل</h2><dl class="specs">${specs(p).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+        ${p.source === "web" ? '<p class="ill">صورة توضيحية تعرض فكرة التصميم، وننفّذه لك بالتنسيق مع المعرض.</p>' : ""}</div>
+      <div class="ctab"><button class="btn wide" data-pick type="button">${I.wa}اطلب هذا التصميم على واتساب</button><small id="pickNote">نرد عليك ونتفق على المقاس والقماش واللون.</small></div>
       ${F.fabs.length ? fabSection(F) : ""}
     </div>
-    ${imgs.length > 1 || (nv && imgs.length) ? `<section class="more"><h2>صور التصميم</h2><div class="stack">${imgs.slice(nv ? 0 : 1).map((im, i) => `<div class="im" data-z="${i + (nv ? 0 : 1)}">${pic(im.url, 1600, `${p.name} — صورة ${i + (nv ? 1 : 2)}`, "(max-width:900px) 100vw, 620px")}</div>`).join("")}</div></section>` : ""}
-    ${rel.length ? `<section class="rel"><div class="wrap head" style="padding:0 var(--pad)"><div><h2>من نفس النوع</h2></div><a class="tl" href="#/c/${esc(cat.slug)}">عرض الكل</a></div><div class="strip">${rel.map(x => card(x, true)).join("")}</div></section>` : ""}
+    ${main ? `<section class="det"><h2>${sec === "curtain" ? "قرب من نسيج القماش" : sec === "bedroom" ? "التفاصيل والتشطيب" : "تفاصيل مقرّبة"}</h2>
+      <div class="dgrid">${det.map((d, i) => `<div class="d" data-z="0" role="img" aria-label="تفصيل مقرّب ${i + 1}" style="background-image:${bgUrl(main.url, 1800)};background-size:${d[1]};background-position:${detPos[i][0]}% ${detPos[i][1]}%"></div>`).join("")}</div></section>` : ""}
+    ${imgs.length > 1 ? `<section class="more"><h2>صور التصميم</h2><div class="stack">${imgs.slice(1).map((im, i) => `<div class="im" data-z="${i + 1}">${pic(im.url, 1600, `${p.name}، صورة ${i + 2}`, "(max-width:900px) 100vw, 680px")}</div>`).join("")}</div></section>` : ""}
+    ${rel.length ? `<section class="rel"><div class="shead"><h2>تصاميم مشابهة</h2>${cat ? `<a class="lnk" href="#/s/${sec}?cat=${encodeURIComponent(cat.slug)}">عرض الكل${I.arr}</a>` : ""}</div><div class="strip">${rel.map(sc).join("")}</div></section>` : ""}
   </div>`;
-  $("#abarB").innerHTML = `${I.wa}أرسل التصميم على واتساب`;
+  $("#abarB").innerHTML = `${I.wa}اطلب هذا التصميم على واتساب`;
+
   // gallery
   const slides = $("#slides"), first = slides.querySelector(".slide > img, .slide > video");
   const setAr = (w, h, lo) => { if (!w) return; const ar = Math.min(3 / 2, Math.max(lo, w / h)); slides.querySelectorAll(".slide").forEach(s => s.style.setProperty("--ar", ar)); };
   if (first && first.tagName === "VIDEO") { const f = () => setAr(first.videoWidth, first.videoHeight, 9 / 16); first.readyState >= 1 ? f() : first.addEventListener("loadedmetadata", f, { once: true }); }
   else if (first) { const f = () => setAr(first.naturalWidth, first.naturalHeight, 4 / 5); first.complete ? f() : first.addEventListener("load", f, { once: true }); }
-  // play only the video that is on screen
   const vids2 = [...slides.querySelectorAll("video")];
   if (vids2.length && "IntersectionObserver" in window) { const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && e.intersectionRatio > .6) e.target.play().catch(() => {}); else e.target.pause(); }), { threshold: [0, .6, 1] }); vids2.forEach(v => io.observe(v)); }
   const cur = () => Math.round(Math.abs(slides.scrollLeft) / slides.clientWidth);
-  const go = i => { const n = slides.children.length; if (!n) return; i = (i + n) % n; slides.scrollTo({ left: -i * slides.clientWidth * (getComputedStyle(slides).direction === "rtl" ? 1 : -1), behavior: "smooth" }); };
+  const go = i => { const n = slides.children.length; if (!n) return; i = (i + n) % n; slides.scrollTo({ left: -i * slides.clientWidth * (getComputedStyle(slides).direction === "rtl" ? 1 : -1), behavior: RM.matches ? "auto" : "smooth" }); };
   if ($("#gp")) { $("#gp").onclick = () => go(cur() - 1); $("#gn").onclick = () => go(cur() + 1); }
-  let st; slides.addEventListener("scroll", () => { clearTimeout(st); st = setTimeout(() => { const i = cur(); if (i !== V.idx) { V.idx = i; const c = $("#cnt"); if (c) c.textContent = `${i + 1} / ${media.length}`; const z = $("#zh"); if (z) z.hidden = i < nv; if (V.fabric) apply(V.fabric, true); } }, 60); }, { passive: true });
+  app.querySelectorAll("#thumbs [data-t]").forEach(b => b.onclick = () => go(+b.dataset.t));
+  let st; slides.addEventListener("scroll", () => { clearTimeout(st); st = setTimeout(() => { const i = cur(); if (i !== V.idx) { V.idx = i; const c = $("#cnt"); if (c) c.textContent = `${i + 1} / ${media.length}`; const z = $("#zh"); if (z) z.hidden = i < nv; app.querySelectorAll("#thumbs [data-t]").forEach(b => b.classList.toggle("on", +b.dataset.t === i)); if (V.color) applyColor(true); } }, 60); }, { passive: true });
   slides.onclick = e => { if (e.target.closest("video")) return; const i = cur(); if (i >= nv) openLb(imgs, i - nv); };
   if ($("#zh")) $("#zh").onclick = () => openLb(imgs, Math.max(0, cur() - nv));
   app.querySelectorAll("[data-z]").forEach(d => d.onclick = () => openLb(imgs, +d.dataset.z));
   app.querySelectorAll("[data-pick]").forEach(b => b.onclick = pick);
+
+  // colour + type choices
+  app.querySelectorAll("#sws .sw").forEach(b => b.onclick = () => {
+    const same = V.color && V.color.hex === b.dataset.hex;
+    V.color = same ? null : { hex: b.dataset.hex, n: b.dataset.n };
+    app.querySelectorAll("#sws .sw").forEach(x => x.classList.toggle("on", !same && x === b));
+    if (V.sec !== "bedroom" && masked) { if (V.idx < nv) go(nv); applyColor(); }
+    else note(V.color ? `اخترت: ${V.color.n}` : "");
+    updPickNote();
+  });
+  app.querySelectorAll("#types button").forEach(b => b.onclick = () => {
+    const same = V.type === b.textContent; V.type = same ? null : b.textContent;
+    app.querySelectorAll("#types button").forEach(x => x.classList.toggle("on", !same && x === b)); updPickNote();
+  });
   bindFabs();
   const kh = e => { if (!document.body.contains(slides)) return removeEventListener("keydown", kh); if ($("#lb").classList.contains("open")) return; if (e.key === "ArrowLeft") go(cur() + 1); if (e.key === "ArrowRight") go(cur() - 1); };
   addEventListener("keydown", kh);
-  const fid = r.q.get("f"); if (FABRIC_ON && fid && fabById(fid)) apply(fabById(fid));
 }
 $("#abarB").onclick = () => pick();
+const note = (t, reset) => { const n = $("#cnote"); if (n) n.innerHTML = t ? esc(t) + (reset ? ` <button class="creset" type="button" id="crst">رجّع الصورة الأصلية</button>` : "") : ""; const b = $("#crst"); if (b) b.onclick = () => { V.color = null; app.querySelectorAll("#sws .sw").forEach(x => x.classList.remove("on")); applyColor(); updPickNote(); }; };
+function updPickNote() { const n = $("#pickNote"); if (!n) return; const parts = [V.color && V.color.n, V.type].filter(Boolean); n.textContent = parts.length ? "بنرسل اختيارك مع الطلب: " + parts.join("، ") : "نرد عليك ونتفق على المقاس والقماش واللون."; }
 
-/* fabrics offered for this design */
+/* recolour the photo inside its fabric mask */
+async function getScene(i) {
+  const im = V.imgs[i]; if (!im || !im.mask) return null;
+  if (!V.scenes[i]) V.scenes[i] = R.scene(C.img(im.url, 1600), im.mask).catch(e => { console.error(e); return null; });
+  return V.scenes[i];
+}
+async function applyColor(silent) {
+  if (!V) return;
+  const i = V.idx - V.nv, slide = document.querySelector(`.slide[data-i="${V.idx}"]`);
+  document.querySelectorAll(".slide.colored").forEach(s => { if (s !== slide || !V.color) s.classList.remove("colored"); });
+  if (!V.color) { note(""); return; }
+  if (!slide || i < 0) return;
+  if (!V.imgs[i] || !V.imgs[i].mask) { note(`اخترت: ${V.color.n}. المعاينة متوفرة على صور ثانية لهذا التصميم.`); return; }
+  if (!silent) note("نجهّز المعاينة…");
+  const want = V.color, sc0 = await getScene(i);
+  if (!sc0) { note(`اخترت: ${want.n}. ما قدرنا نجهّز المعاينة على هذي الصورة.`); return; }
+  if (V.color !== want || V.idx - V.nv !== i) return;
+  const cv = slide.querySelector("canvas"); cv.width = sc0.w; cv.height = sc0.h;
+  cv.getContext("2d").putImageData(R.render(sc0, want.hex), 0, 0);
+  slide.classList.add("colored");
+  note(`المعاينة باللون ${want.n}. اللون الحقيقي يختلف حسب القماش والإضاءة.`, true);
+}
+
+/* fabric library (shown only when real fabric photos exist) */
 let fCol = null;
 function fabSection(F) {
   if (!fCol || !F.cols.some(c => c.id === fCol)) fCol = F.cols[0] && F.cols[0].id;
   const list = F.fabs.filter(f => f.collection_id === fCol);
-  return `<section class="fabs" id="fabs"><h2>الأقمشة المتاحة</h2><p>اضغط على أي قماش لتشوفه أكبر.</p>
+  return `<section class="blk fabs" id="fabs"><h2>مكتبة الأقمشة</h2><p class="sub">اضغط على القماش لتشوفه أكبر.</p>
     ${F.cols.length > 1 ? `<div class="fcols">${F.cols.map(c => `<button type="button" data-fc="${c.id}" class="${c.id === fCol ? "on" : ""}">${esc(c.name)}</button>`).join("")}</div>` : ""}
-    <div class="swg">${list.map(f => `<button type="button" data-fb="${esc(f.id)}"><span class="sw" style="${swStyle(f)}"></span><b>${esc(f.code)}</b>${f.name ? `<small>${esc(f.name)}</small>` : ""}</button>`).join("")}</div></section>`;
+    <div class="swg">${list.map(f => `<button type="button" data-fb="${esc(f.id)}"><span class="sq" style="background-image:url('${esc(C.img(f.image_url, 400))}');background-color:${esc(f.color)}"></span><b dir="ltr">${esc(f.code)}</b>${f.name ? `<small>${esc(f.name)}</small>` : ""}</button>`).join("")}</div></section>`;
 }
 function bindFabs() {
   const box = $("#fabs"); if (!box) return;
@@ -275,8 +399,8 @@ function bindFabs() {
     const c = e.target.closest("[data-fc]"); if (c) { fCol = +c.dataset.fc; box.outerHTML = fabSection(V.F); bindFabs(); return; }
     const b = e.target.closest("[data-fb]"); if (!b) return;
     const f = fabById(b.dataset.fb); if (!f) return;
-    $("#fpB").innerHTML = `<div class="sw" style="${swStyle(f)}"></div><h3 dir="ltr" style="text-align:right">${esc(f.code)}</h3><p>${esc(f.name || "")}${colOf(f) ? " — " + esc(colOf(f).name) : ""}</p>
-      <a class="btn wide" href="${esc(waLink(`السلام عليكم، أبي التصميم ${V.p.name} (رقم ${V.p.code}) بقماش ${f.code}${f.name ? " — " + f.name : ""}.\n${baseUrl()}#/p/${encodeURIComponent(V.p.code)}`))}" target="_blank" rel="noopener">${I.wa}أبي التصميم بهذا القماش</a>`;
+    $("#fpB").innerHTML = `<div class="sq" style="background-image:url('${esc(C.img(f.image_url, 1000))}')"></div><h3 dir="ltr" style="text-align:right">${esc(f.code)}</h3><p>${esc(f.name || "")}${colOf(f) ? "، " + esc(colOf(f).name) : ""}</p>
+      <a class="btn wide" href="${esc(waLink(`السلام عليكم، أبي التصميم ${V.p.name} (رقم ${V.p.code}) بقماش ${f.code}${f.name ? " " + f.name : ""}.\n${baseUrl()}#/p/${encodeURIComponent(V.p.code)}`))}" target="_blank" rel="noopener">${I.wa}أبي التصميم بهذا القماش</a>`;
     $("#fp").classList.add("open");
   };
 }
@@ -308,38 +432,19 @@ addEventListener("keydown", e => {
   if (e.key === "ArrowRight") ls.scrollBy({ left: w, behavior: "smooth" });
 });
 
-/* ---------- fabric try-on (inactive until FABRIC_ON) ---------- */
-function curImg() { return V.p.images[V.idx] || {}; }
-async function getScene(i) {
-  const im = V.p.images[i]; if (!im || !im.mask) return null;
-  if (!V.scenes[i]) V.scenes[i] = R.scene(C.img(im.url, 1600), im.mask).catch(e => { console.error(e); return null; });
-  return V.scenes[i];
-}
-async function apply(f, silent) {
-  if (!FABRIC_ON || !f || !V) return;
-  V.fabric = f;
-  const i = V.idx, slide = document.querySelector(`.slide[data-i="${i}"]`);
-  if (!slide || !curImg().mask) return;
-  const sc = await getScene(i);
-  if (!sc) { if (!silent) C.toast("تعذّر تجهيز الصورة لتغيير القماش", true); return; }
-  if (V.fabric !== f || V.idx !== i) return;
-  const cv = slide.querySelector("canvas"); cv.width = sc.w; cv.height = sc.h;
-  cv.getContext("2d").putImageData(R.render(sc, f.color), 0, 0);
-  slide.classList.add("colored");
-}
-
 /* ---------- send on WhatsApp ---------- */
 function snapshot() {
   const slide = document.querySelector(`.slide[data-i="${V.idx}"]`); if (!slide) return null;
   const src = slide.classList.contains("colored") ? slide.querySelector("canvas") : slide.querySelector("img"); if (!src) return null;
-  const w0 = src.width || src.naturalWidth, h0 = src.height || src.naturalHeight; if (!w0) return null;
-  const s = Math.min(1, 1000 / (src.naturalWidth || w0)), cv = document.createElement("canvas"); cv.width = Math.round((src.naturalWidth || w0) * s); cv.height = Math.round((src.naturalHeight || h0) * s);
+  const w0 = src.naturalWidth || src.width, h0 = src.naturalHeight || src.height; if (!w0) return null;
+  const s = Math.min(1, 1000 / w0), cv = document.createElement("canvas"); cv.width = Math.round(w0 * s); cv.height = Math.round(h0 * s);
   try { cv.getContext("2d").drawImage(src, 0, 0, cv.width, cv.height); return cv.toDataURL("image/jpeg", 0.8); } catch (e) { return null; }
 }
 function pick() {
   if (!V) return;
   const img = snapshot();
-  const text = [`السلام عليكم، أبي هذا التصميم من أرجوان هوم:`, `${V.p.name} — رقم ${V.p.code}`, `${baseUrl()}#/p/${encodeURIComponent(V.p.code)}`].join("\n");
+  const extra = [V.color && `${V.sec === "bedroom" ? "التشطيب" : "اللون"}: ${V.color.n}`, V.type && `${V.sec === "bedroom" ? "الأبواب" : "القماش"}: ${V.type}`].filter(Boolean);
+  const text = [`السلام عليكم، أبي هذا التصميم من أرجوان هوم:`, `${V.p.name}، رقم ${V.p.code}`, ...extra, `${baseUrl()}#/p/${encodeURIComponent(V.p.code)}`].join("\n");
   (async () => {
     try {
       if (img && navigator.canShare && matchMedia("(pointer:coarse)").matches) {
