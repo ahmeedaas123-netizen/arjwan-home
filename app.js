@@ -407,7 +407,7 @@ function updPickNote() {
 function updMini() {
   const box = $("#mini"); if (!box || !V) return;
   const slide = document.querySelector(`.slide[data-i="${V.idx}"]`); if (!slide) return;
-  const src = slide.classList.contains("colored") ? slide.querySelector("canvas") : slide.querySelector("img");
+  const src = slide.classList.contains("colored") ? slide.querySelector("canvas") : slide.querySelector("img"); if (!src) return;
   const cv = box.querySelector("canvas"), w = src.width || src.naturalWidth, h = src.height || src.naturalHeight; if (!w) return;
   cv.width = Math.min(900, w); cv.height = Math.round(cv.width * h / w);
   try { cv.getContext("2d").drawImage(src, 0, 0, cv.width, cv.height); } catch (e) {}
