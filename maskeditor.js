@@ -2,7 +2,8 @@
 (function () {
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  async function open({ photoUrl, maskUrl, upload, onSaved }) {
+  async function open({ photoUrl, maskUrl, upload, onSaved, wood }) {
+    let og = null, ob = null; // wood masks: keep grain direction (G) and material group (B) from the automatic mask
     const R = window.Recolor;
     const m = document.createElement("div"); m.className = "me";
     m.innerHTML = `<style>
@@ -48,7 +49,7 @@
     for (let i = 0, o = 0; i < N; i++, o += 4) { const l = R.rgb2lab(base.data[o], base.data[o + 1], base.data[o + 2]); Ls[i] = l[0]; As[i] = l[1]; Bs[i] = l[2]; }
     let mask = new Uint8Array(N);
     if (maskUrl) {
-      try { const mk = await R.loadImg(maskUrl); const t = document.createElement("canvas"); t.width = W; t.height = H; const tx = t.getContext("2d"); tx.drawImage(mk, 0, 0, W, H); const d = tx.getImageData(0, 0, W, H).data; for (let i = 0; i < N; i++) mask[i] = Math.max(d[i * 4], d[i * 4 + 1]) > 127 ? 255 : 0; // R = sofa, G = cushions in the same fabric (B = decorative, left out) } catch (e) {}
+      try { const mk = await R.loadImg(maskUrl); const t = document.createElement("canvas"); t.width = W; t.height = H; const tx = t.getContext("2d"); tx.drawImage(mk, 0, 0, W, H); const d = tx.getImageData(0, 0, W, H).data; if (wood) { og = new Uint8Array(N); ob = new Uint8Array(N); } for (let i = 0; i < N; i++) { mask[i] = (wood ? d[i * 4] : Math.max(d[i * 4], d[i * 4 + 1])) > 127 ? 255 : 0; if (wood) { og[i] = d[i * 4 + 1]; ob[i] = d[i * 4 + 2]; } } } catch (e) {} // R = sofa, G = cushions in the same fabric (B = decorative, left out); wood: R = wood
     }
     const hist = [];
     const push = () => { hist.push(mask.slice()); if (hist.length > 25) hist.shift(); };
@@ -129,7 +130,7 @@
       const b = $("#me_save"); b.disabled = true; b.textContent = "جارٍ الحفظ…";
       const fm = feather(mask), t = document.createElement("canvas"); t.width = W; t.height = H;
       const tx = t.getContext("2d"), id = tx.createImageData(W, H);
-      for (let i = 0, o = 0; i < N; i++, o += 4) { id.data[o] = id.data[o + 1] = id.data[o + 2] = fm[i]; id.data[o + 3] = 255; }
+      for (let i = 0, o = 0; i < N; i++, o += 4) { if (wood) { id.data[o] = fm[i]; id.data[o + 1] = fm[i] ? (og ? og[i] : 0) : 0; id.data[o + 2] = fm[i] ? (ob ? ob[i] : 0) : 0; } else id.data[o] = id.data[o + 1] = id.data[o + 2] = fm[i]; id.data[o + 3] = 255; }
       tx.putImageData(id, 0, 0);
       const blob = await new Promise(r => t.toBlob(r, "image/png"));
       try { const url = await upload(blob); onSaved && onSaved(url); close(); }

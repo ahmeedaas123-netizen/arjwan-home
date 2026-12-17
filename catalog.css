@@ -380,3 +380,13 @@ p{margin:0}
 .mini span{position:absolute;bottom:8px;inset-inline-start:10px;padding:3px 10px;border-radius:20px;background:rgba(255,253,249,.92);font-size:12px;color:var(--char)}
 .pp .tools,.pp .hdr{z-index:50}
 .ctag i{width:10px;height:10px;border-radius:50%;background:conic-gradient(#b98aa6 0 33%,#c9b291 0 66%,#2c3958 0)}
+/* wood swatches: real grain samples */
+.wsw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px;margin:6px 0 4px}
+@media (min-width:900px){.wsw{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.wb{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:0;padding:0;cursor:pointer;color:inherit;font:inherit;text-align:center}
+.wb span{display:block;width:100%;aspect-ratio:1;border-radius:6px;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);transition:box-shadow .15s}
+.wb b{font-size:12.5px;font-weight:500;line-height:1.25}
+.wb small{font-size:10.5px;color:var(--taupe,#8a7a6a);line-height:1.1}
+.wb.on span{box-shadow:0 0 0 2px var(--ivory,#f8f5ef),0 0 0 4px var(--plum,#4e2a3f)}
+.wb:focus-visible{outline:none}.wb:focus-visible span{box-shadow:0 0 0 2px var(--ivory,#f8f5ef),0 0 0 4px var(--char,#2b2724)}
+.wact{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.wact .btn{flex:1 1 140px}

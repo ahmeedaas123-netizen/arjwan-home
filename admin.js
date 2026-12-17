@@ -123,9 +123,9 @@ function products() {
   const draw = () => {
     pf = { q: $("#pq").value.trim().toLowerCase(), cat: $("#pc").value, vis: $("#pv").value };
     const list = A.prods.filter(p => (!pf.q || (p.name + " " + p.code).toLowerCase().includes(pf.q)) && (!pf.cat || (pf.cat === "none" ? !p.category_id : p.category_id == pf.cat))
-      && (!pf.vis || (pf.vis === "0" ? !p.visible : pf.vis === "nomask" ? !(p.images || []).some(i => i.mask) : p.source === pf.vis)));
+      && (!pf.vis || (pf.vis === "0" ? !p.visible : pf.vis === "nomask" ? !(p.images || []).some(i => i.mask || i.wmask) : p.source === pf.vis)));
     $("#pl").innerHTML = list.length ? list.map(p => {
-      const cat = A.cats.find(c => c.id === p.category_id), u = p.images && p.images[0] && p.images[0].url, mk = (p.images || []).filter(i => i.mask).length;
+      const cat = A.cats.find(c => c.id === p.category_id), u = p.images && p.images[0] && p.images[0].url, mk = (p.images || []).filter(i => i.mask || i.wmask).length;
       return `<div class="pr ${p.visible ? "" : "hid"}">${u ? `<img src="${esc(C.img(u, 200))}" alt="" loading="lazy">` : '<div class="noimg"></div>'}
         <div><b>${esc(p.name)}</b> <span class="muted" dir="ltr">${esc(p.code)}</span><div class="row" style="gap:6px;margin-top:4px">
         <span class="chip">${esc(cat ? cat.name : "بدون قسم")}</span>${p.visible ? "" : '<span class="chip dark">مخفي</span>'}${p.source === "web" ? `<span class="chip">${p.approved ? "إنترنت ✓ معتمد" : "إنترنت — بانتظار المراجعة"}</span>` : ""}
@@ -157,6 +157,7 @@ async function move(p, dir, draw) {
 function nextCode() { const n = Math.max(0, ...A.prods.map(p => +(/^AH-(\d+)$/.exec(p.code) || [0, 0])[1])); return "AH-" + String(n + 1).padStart(3, "0"); }
 function editor(p) {
   const isNew = !p;
+  const isBed = () => { const sel = document.querySelector('[name="category_id"]'), id = sel && sel.value ? +sel.value : d.category_id; return (A.cats.find(c => c.id === id) || {}).section === "bedroom"; };
   const d = p ? JSON.parse(JSON.stringify(p)) : { code: nextCode(), name: "", category_id: A.cats[0] && A.cats[0].id, description: "", tone: "", is_new: true, featured: false, visible: true, source: "own", approved: true, images: [], videos: [], sort: Math.max(0, ...A.prods.map(x => x.sort)) + 1 };
   if (!Array.isArray(d.videos)) d.videos = [];
   const linked = new Set(p ? A.links.filter(l => l.product_id === p.id).map(l => l.collection_id) : []);
@@ -191,7 +192,8 @@ function editor(p) {
     </form>`);
   $(".box", m).classList.add("lg");
   const drawImgs = () => {
-    $("#ims", m).innerHTML = d.images.map((im, i) => `<div class="im"><img src="${esc(C.img(im.url, 300))}" alt="">${i === 0 ? '<span class="chip gold first">رئيسية</span>' : ""}${im.mask ? '<span class="chip dark" style="position:absolute;top:4px;inset-inline-end:4px">🎨 جاهزة</span>' : im.fxr ? `<span class="chip" title="${esc(im.fxr)}" style="position:absolute;top:4px;inset-inline-end:4px;background:#a3302f;color:#fff">✕ ${esc(im.fxr.slice(0, 26))}</span>` : ""}<div class="c">
+    const wd = isBed(), mkx = im => wd ? im.wmask : im.mask, fx = im => wd ? im.wfxr : im.fxr;
+    $("#ims", m).innerHTML = d.images.map((im, i) => `<div class="im"><img src="${esc(C.img(im.url, 300))}" alt="">${i === 0 ? '<span class="chip gold first">رئيسية</span>' : ""}${mkx(im) ? `<span class="chip dark" style="position:absolute;top:4px;inset-inline-end:4px">${wd ? "🪵" : "🎨"} جاهزة</span>` : fx(im) ? `<span class="chip" title="${esc(fx(im))}" style="position:absolute;top:4px;inset-inline-end:4px;background:#a3302f;color:#fff">✕ ${esc(fx(im).slice(0, 26))}</span>` : ""}<div class="c">
       <button type="button" data-l="${i}" aria-label="تقديم">→</button><button type="button" data-k="${i}" aria-label="تحديد القماش" title="تحديد مناطق القماش">🎨</button><button type="button" data-r="${i}" aria-label="تأخير">←</button><button type="button" data-x="${i}" aria-label="حذف">✕</button></div></div>`).join("") || '<div class="muted">لا توجد صور بعد</div>';
   };
   drawImgs();
@@ -205,7 +207,8 @@ function editor(p) {
     if (b.dataset.l) sw(+b.dataset.l, +b.dataset.l - 1); if (b.dataset.r) sw(+b.dataset.r, +b.dataset.r + 1); if (b.dataset.x) d.images.splice(+b.dataset.x, 1);
     if (b.dataset.k) {
       const im = d.images[+b.dataset.k];
-      window.MaskEditor.open({ photoUrl: C.img(im.url, 1600), maskUrl: im.mask, upload: blob => uploadBlob(blob, "masks"), onSaved: url => { im.mask = url; drawImgs(); C.toast("حُفظ تحديد القماش — اضغط «حفظ» لحفظ التصميم"); } });
+      if (isBed()) window.MaskEditor.open({ wood: true, photoUrl: C.img(im.url, 1600), maskUrl: im.wmask, upload: blob => uploadBlob(blob, "masks"), onSaved: url => { im.wmask = url; delete im.wfxr; drawImgs(); C.toast("حُفظ تحديد الخشب — اضغط «حفظ» لحفظ التصميم"); } });
+      else window.MaskEditor.open({ photoUrl: C.img(im.url, 1600), maskUrl: im.mask, upload: blob => uploadBlob(blob, "masks"), onSaved: url => { im.mask = url; drawImgs(); C.toast("حُفظ تحديد القماش — اضغط «حفظ» لحفظ التصميم"); } });
       return;
     }
     drawImgs();
