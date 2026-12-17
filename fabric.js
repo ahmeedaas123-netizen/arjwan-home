@@ -56,69 +56,32 @@
     return out;
   }
 
-  /* ---------- procedural fabric textures (seamless 256² tiles, mean ≈ 1) ---------- */
-  const T = 256;
-  function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-  function vnoise(freq, seed) { // tileable value noise
-    const r = rng(seed), g = new Float32Array(freq * freq); for (let i = 0; i < g.length; i++) g[i] = r();
-    const out = new Float32Array(T * T);
-    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
-      const fx = x / T * freq, fy = y / T * freq, x0 = fx | 0, y0 = fy | 0, tx = fx - x0, ty = fy - y0;
-      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
-      const a = g[(y0 % freq) * freq + x0 % freq], b = g[(y0 % freq) * freq + (x0 + 1) % freq], c = g[((y0 + 1) % freq) * freq + x0 % freq], d = g[((y0 + 1) % freq) * freq + (x0 + 1) % freq];
-      out[y * T + x] = (a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy;
-    }
-    return out;
-  }
-  const norm1 = t => { let s = 0; for (const v of t) s += v; const m = s / t.length; for (let i = 0; i < t.length; i++) t[i] /= m; return t; };
-  const TEX = {};
-  function tex(name) {
-    if (TEX[name]) return TEX[name];
-    const t = new Float32Array(T * T), PI2 = Math.PI * 2;
-    if (name === "linen") {          // plain weave: warp and weft alternate at every crossing, uneven slub threads
-      const sl = vnoise(8, 3), sl2 = vnoise(12, 7), n = vnoise(64, 11), F = 40;
-      for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
-        const i = y * T + x, fx = x / T * F + sl[i] * 0.6, fy = y / T * F + sl2[i] * 0.6;
-        const over = ((fx | 0) + (fy | 0)) & 1, px = fx % 1, py = fy % 1;
-        const thread = over ? Math.sin(px * Math.PI) : Math.sin(py * Math.PI); // round thread profile
-        const slub = 0.06 * (sl[(y * 5 % T) * T + (x * 3 % T)] - .5) * 2;
-        t[i] = 0.9 + 0.17 * thread + slub + 0.05 * (n[i] - .5);
-      }
-    } else if (name === "cotton") {  // fine, even twill
-      const n = vnoise(64, 5);
-      for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const i = y * T + x; t[i] = 1 + 0.10 * Math.sin((x + y) / T * PI2 * 48) + 0.05 * (n[i] - .5); }
-    } else if (name === "boucle") {  // dense small loops: sharp bumps from two fine noise layers
-      const a = vnoise(64, 13), b = vnoise(128, 17), c = vnoise(16, 19);
-      for (let i = 0; i < T * T; i++) { const v = Math.max(0, a[i] * 0.6 + b[i] * 0.4 - 0.35) / 0.65; t[i] = 0.84 + 0.36 * Math.pow(v, 0.8) + 0.04 * (c[i] - .5); }
-    } else if (name === "chenille") { // soft raised ribs with fuzzy pile
-      const n = vnoise(32, 23), f = vnoise(96, 29);
-      for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const i = y * T + x, rib = 0.5 + 0.5 * Math.sin(y / T * PI2 * 18 + n[i] * 2.2); t[i] = 0.86 + 0.26 * rib * rib + 0.08 * (f[i] - .5); }
-    } else if (name === "velvet") {  // almost smooth pile, faint crush marks
-      const n = vnoise(6, 31), f = vnoise(128, 37);
-      for (let i = 0; i < T * T; i++) t[i] = 1 + 0.05 * (n[i] - .5) + 0.03 * (f[i] - .5);
-    } else if (name === "leather") { // pebble grain
-      const a = vnoise(48, 41), b = vnoise(96, 43);
-      for (let i = 0; i < T * T; i++) { const v = Math.abs(a[i] - .5) * 2; t[i] = 1 + 0.07 * (v - .5) + 0.03 * (b[i] - .5); }
-    } else if (name === "suede") {   // soft nap, brushed patches
-      const n = vnoise(5, 47), f = vnoise(128, 53);
-      for (let i = 0; i < T * T; i++) t[i] = 1 + 0.07 * (n[i] - .5) + 0.05 * (f[i] - .5);
-    } else t.fill(1);
-    return (TEX[name] = norm1(t));
-  }
-
   /* material models
-     keep: how much of the photo's own weave stays   amp: strength of the new texture   rep: texture repeats per sofa height
+     keep: how much of the photo's own weave stays   amp: strength of the scanned texture (log units)
+     px: texture tile size in photo pixels at a 1000px photo
      g: contrast of the large-scale light   sheen: soft highlight lift   spec: glossy highlight   sat: colour saturation */
   const MAT = {
     original: { keep: 1, amp: 0, px: 0, g: 1, sheen: 0, spec: 0, sat: 1 },
-    linen:    { keep: 0.2, amp: 1, px: 92, g: 1, sheen: 0, spec: 0, sat: 0.92 },
-    cotton:   { keep: 0.3, amp: 0.9, px: 96, g: 1, sheen: 0, spec: 0, sat: 1 },
-    boucle:   { keep: 0.08, amp: 1, px: 84, g: 0.9, sheen: 0, spec: 0, sat: 0.88 },
-    chenille: { keep: 0.12, amp: 0.5, px: 120, g: 1.08, sheen: 0.22, spec: 0, sat: 1.02 },
-    velvet:   { keep: 0.1, amp: 1, px: 320, g: 1.45, sheen: 0.55, spec: 0, sat: 1.12 },
-    leather:  { keep: 0.05, amp: 1.4, px: 170, g: 1.18, sheen: 0, spec: 1.1, sat: 0.95 },
-    suede:    { keep: 0.06, amp: 1.6, px: 260, g: 0.82, sheen: 0.1, spec: 0, sat: 0.85 }
+    linen:    { keep: 0.15, amp: 0.13, px: 230, g: 1, sheen: 0, spec: 0, sat: 0.92 },
+    cotton:   { keep: 0.2, amp: 0.07, px: 150, g: 1, sheen: 0, spec: 0, sat: 1 },
+    boucle:   { keep: 0.05, amp: 0.24, px: 95, g: 0.92, sheen: 0, spec: 0, sat: 0.9 },
+    chenille: { keep: 0.1, amp: 0.13, px: 140, g: 1.08, sheen: 0.22, spec: 0, sat: 1.02 },
+    velvet:   { keep: 0.08, amp: 0.10, px: 300, g: 1.45, sheen: 0.55, spec: 0, sat: 1.12 },
+    leather:  { keep: 0.05, amp: 0.10, px: 220, g: 1.18, sheen: 0, spec: 1.1, sat: 0.95 },
+    suede:    { keep: 0.06, amp: 0.09, px: 280, g: 0.82, sheen: 0.1, spec: 0, sat: 0.85 }
   };
+  /* scanned tiles: 512² grayscale, value = 128 + 40·(log detail / its std) */
+  const TS = 512, TILES = {}, base = (document.currentScript && document.currentScript.src || "").replace(/[^/]*$/, "");
+  function loadTile(name) {
+    if (!MAT[name] || !MAT[name].amp) return Promise.resolve(null);
+    if (!TILES[name]) TILES[name] = loadImg(base + "tex/" + name + ".jpg").then(im => {
+      const c = document.createElement("canvas"); c.width = TS; c.height = TS; const x = c.getContext("2d", { willReadFrequently: true });
+      x.drawImage(im, 0, 0, TS, TS); const d = x.getImageData(0, 0, TS, TS).data, t = new Float32Array(TS * TS);
+      for (let i = 0; i < TS * TS; i++) t[i] = (d[i * 4] - 128) / 40;
+      return t;
+    }).catch(() => null);
+    return TILES[name];
+  }
 
   /* ---------- scene: everything that depends only on the photo + mask ---------- */
   async function scene(photoUrl, maskUrl, maxW) {
@@ -151,17 +114,20 @@
       const lr = new Float32Array(n), lg = new Float32Array(n), lb = new Float32Array(n);
       for (let i = 0, o = 0; i < n; i++, o += 4) { lr[i] = lin[px[o]]; lg[i] = lin[px[o + 1]]; lb[i] = lin[px[o + 2]]; }
       const Br = mblur(lr, any, w, h, 6 * scale), Bg = mblur(lg, any, w, h, 6 * scale), Bb = mblur(lb, any, w, h, 6 * scale);
-      const feat = i => { const s = Br[i] + Bg[i] + Bb[i] + 1e-4; return [Br[i] / s * 3, Bb[i] / s * 3, 0.05 * Math.log(S2[i] + 1e-3)]; };
+      // chromaticity only: shading and the colour of the room light must not split one fabric into two groups
+      const feat = i => { const s = Br[i] + Bg[i] + Bb[i] + 1e-4; return [Br[i] / s * 3, Bb[i] / s * 3, 0]; };
       const idx = []; for (let i = 0; i < n; i += 5) if (Math.min(1, R[i] + G[i]) > 0.6) idx.push(i);
       if (idx.length > 50) {
         const F = idx.map(feat), d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
         let C = [F[0]];
-        for (let k = 1; k < 3; k++) { let best = 0, bd = -1; for (let j = 0; j < F.length; j += 7) { const d = Math.min(...C.map(c => d2(F[j], c))); if (d > bd) { bd = d; best = j; } } if (bd > 0.006) C.push(F[best].slice()); }
+        for (let k = 1; k < 3; k++) { let best = 0, bd = -1; for (let j = 0; j < F.length; j += 7) { const d = Math.min(...C.map(c => d2(F[j], c))); if (d > bd) { bd = d; best = j; } } if (bd > 0.06) C.push(F[best].slice()); }
         let asg = new Int8Array(F.length);
         for (let it = 0; it < 8; it++) {
           for (let j = 0; j < F.length; j++) { let b = 0, bd = 1e9; C.forEach((c, k) => { const d = d2(F[j], c); if (d < bd) { bd = d; b = k; } }); asg[j] = b; }
           C = C.map((c, k) => { const s = [0, 0, 0]; let m = 0; for (let j = 0; j < F.length; j++) if (asg[j] === k) { s[0] += F[j][0]; s[1] += F[j][1]; s[2] += F[j][2]; m++; } return m ? s.map(v => v / m) : c; });
         }
+        // merge groups that are really the same fabric (centres closer than a clear colour difference)
+        for (let a = 0; a < C.length; a++) for (let b = C.length - 1; b > a; b--) if (d2(C[a], C[b]) < 0.05) { for (let j = 0; j < F.length; j++) if (asg[j] === b) asg[j] = a; else if (asg[j] > b) asg[j]--; C.splice(b, 1); }
         const meds = C.map((_, k) => { const v = []; for (let j = 0; j < F.length; j++) if (asg[j] === k) v.push(S2[idx[j]]); v.sort((a, b) => a - b); return v.length > 30 ? v[v.length >> 1] : ref.R; });
         const raw = new Float32Array(n);
         for (let i = 0; i < n; i++) { if (any[i] < 0.004) continue; const ft = feat(i); let b = 0, bd = 1e9; C.forEach((c, k) => { const d = d2(ft, c); if (d < bd) { bd = d; b = k; } }); raw[i] = Math.log(meds[b]); cl[i] = b; }
@@ -212,7 +178,7 @@
     if (!opts.hex && (!opts.mat || opts.mat === "original")) return out;
     const d = out.data, src = sc.base.data, w = sc.w;
     const [x0, y0, x1, y1] = sc.box, bh = y1 - y0 + 1;
-    const tx = M.amp ? tex(opts.mat) : null, tp = (M.px || 100) * sc.scale / T; // tile size in photo pixels
+    const tx = M.amp ? TILES_READY[opts.mat] || null : null, tp = (M.px || 100) * sc.scale / TS; // photo pixels per tile pixel
     const tgt = opts.hex ? hexLin(opts.hex) : null;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const i = y * w + x;
@@ -228,13 +194,14 @@
       if (tgt) { ar = tgt[0]; ag = tgt[1]; ab = tgt[2]; }
       else { const k = 1 / Math.max(1e-4, sc.S1[i]); ar = lin[src[o]] * k * ref; ag = lin[src[o + 1]] * k * ref; ab = lin[src[o + 2]] * k * ref; }
       // bands
-      const light = sc.S2[i] / ref, form = sc.S1[i] / sc.S2[i], weave = sc.Y[i] / sc.S1[i];
+      const e = 0.012; // linear-light noise floor
+      const light = sc.S2[i] / ref, form = (sc.S1[i] + e) / (sc.S2[i] + e), weave = (sc.Y[i] + e) / (sc.S1[i] + e);
       let L = Math.pow(light, M.g) * form * Math.pow(weave, M.keep);
       if (tx) { // bilinear sample of the tile
         const fu = x / tp, fv = y / tp, u0 = Math.floor(fu), v0 = Math.floor(fv), du = fu - u0, dv = fv - v0;
-        const a0 = (v0 & 255) * T, a1 = ((v0 + 1) & 255) * T, c0 = u0 & 255, c1 = (u0 + 1) & 255;
+        const a0 = (v0 & 511) * TS, a1 = ((v0 + 1) & 511) * TS, c0 = u0 & 511, c1 = (u0 + 1) & 511;
         const tv = (tx[a0 + c0] * (1 - du) + tx[a0 + c1] * du) * (1 - dv) + (tx[a1 + c0] * (1 - du) + tx[a1 + c1] * du) * dv;
-        L *= Math.pow(tv, M.amp);
+        L *= Math.exp(M.amp * tv);
       }
       // saturation around the target's luminance
       const ly = lum(ar, ag, ab);
@@ -251,5 +218,8 @@
     return out;
   }
 
-  window.Fabric = { scene, render, pieceAt, MAT: Object.keys(MAT), loadImg };
+  const TILES_READY = {};
+  /* call before render when a material is chosen; resolves once its scanned texture is decoded */
+  async function ready(name) { const t = await loadTile(name); if (t) TILES_READY[name] = t; return !!t || !MAT[name] || !MAT[name].amp; }
+  window.Fabric = { scene, render, pieceAt, ready, MAT: Object.keys(MAT), loadImg };
 })();
