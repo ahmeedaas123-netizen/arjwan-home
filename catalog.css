@@ -367,3 +367,10 @@ p{margin:0}
 ::view-transition-new(root){animation:vt-in .38s var(--ease) both}
 @keyframes vt-out{to{opacity:0}}
 @keyframes vt-in{from{opacity:0;transform:translateY(8px)}}
+
+/* try-on controls */
+.tryon .mh{font:400 18px/1.4 var(--f-d);margin-top:22px}
+.tryon .chipr{margin-top:10px}
+.tryon #reset{margin-top:16px;min-height:46px}
+.gal.picking .slide{cursor:crosshair}
+.gal.picking::after{content:"اضغط على القطعة";position:absolute;top:12px;inset-inline-start:12px;z-index:3;padding:5px 12px;border-radius:30px;background:var(--plum);color:#f6efe9;font-size:13px;pointer-events:none}
