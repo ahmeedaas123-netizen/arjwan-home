@@ -48,7 +48,7 @@
     for (let i = 0, o = 0; i < N; i++, o += 4) { const l = R.rgb2lab(base.data[o], base.data[o + 1], base.data[o + 2]); Ls[i] = l[0]; As[i] = l[1]; Bs[i] = l[2]; }
     let mask = new Uint8Array(N);
     if (maskUrl) {
-      try { const mk = await R.loadImg(maskUrl); const t = document.createElement("canvas"); t.width = W; t.height = H; const tx = t.getContext("2d"); tx.drawImage(mk, 0, 0, W, H); const d = tx.getImageData(0, 0, W, H).data; for (let i = 0; i < N; i++) mask[i] = d[i * 4] > 127 ? 255 : 0; } catch (e) {}
+      try { const mk = await R.loadImg(maskUrl); const t = document.createElement("canvas"); t.width = W; t.height = H; const tx = t.getContext("2d"); tx.drawImage(mk, 0, 0, W, H); const d = tx.getImageData(0, 0, W, H).data; for (let i = 0; i < N; i++) mask[i] = Math.max(d[i * 4], d[i * 4 + 1]) > 127 ? 255 : 0; // R = sofa, G = cushions in the same fabric (B = decorative, left out) } catch (e) {}
     }
     const hist = [];
     const push = () => { hist.push(mask.slice()); if (hist.length > 25) hist.shift(); };

@@ -65,10 +65,10 @@
     linen:    { keep: 0.15, amp: 0.13, px: 230, g: 1, sheen: 0, spec: 0, sat: 0.92 },
     cotton:   { keep: 0.2, amp: 0.07, px: 150, g: 1, sheen: 0, spec: 0, sat: 1 },
     boucle:   { keep: 0.05, amp: 0.24, px: 95, g: 0.92, sheen: 0, spec: 0, sat: 0.9 },
-    chenille: { keep: 0.1, amp: 0.13, px: 140, g: 1.08, sheen: 0.22, spec: 0, sat: 1.02 },
-    velvet:   { keep: 0.08, amp: 0.10, px: 300, g: 1.45, sheen: 0.55, spec: 0, sat: 1.12 },
-    leather:  { keep: 0.05, amp: 0.10, px: 220, g: 1.18, sheen: 0, spec: 1.1, sat: 0.95 },
-    suede:    { keep: 0.06, amp: 0.09, px: 280, g: 0.82, sheen: 0.1, spec: 0, sat: 0.85 }
+    chenille: { keep: 0.1, amp: 0.13, px: 140, g: 1.08, sheen: 0.15, spec: 0, sat: 1.02, rim: 0.35 },
+    velvet:   { keep: 0.08, amp: 0.10, px: 300, g: 1.3, sheen: 0.35, spec: 0, sat: 1.12, rim: 0.9, nap: 1 },
+    leather:  { keep: 0.05, amp: 0.10, px: 220, g: 1.15, sheen: 0, spec: 0.4, sat: 0.95, phong: 0.38, shin: 32 },
+    suede:    { keep: 0.06, amp: 0.09, px: 280, g: 0.82, sheen: 0.05, spec: 0, sat: 0.85, rim: 0.3 }
   };
   /* scanned tiles: 512² grayscale, value = 128 + 40·(log detail / its std) */
   const TS = 512, TILES = {}, base = (document.currentScript && document.currentScript.src || "").replace(/[^/]*$/, "");
@@ -136,7 +136,47 @@
       }
     }
     const lab = pieces(R, G, B, w, h, cl);
-    return { w, h, base, R, G, B, Y, S1, S2, ref, box: [x0, y0, x1, y1], scale, canvas: cv, lab: lab.lab, nPieces: lab.n, rref };
+    const shape = surface(any, S2, w, h, scale);
+    return { w, h, base, R, G, B, Y, S1, S2, ref, box: [x0, y0, x1, y1], scale, canvas: cv, lab: lab.lab, nPieces: lab.n, rref, ...shape };
+  }
+
+  /* surface shape from a single photo:
+     height = rounded dome from the distance to the piece outline (soft furniture bulges) + relief from the shading,
+     normals from the height gradient, and the main light direction fitted to the photo's shading (S2 ≈ a + l·n). */
+  function surface(any, S2, w, h, scale) {
+    const n = w * h, INF = 1e9, d = new Float32Array(n);
+    for (let i = 0; i < n; i++) d[i] = any[i] > 0.5 ? INF : 0;
+    const a = 1, b = 1.4142;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!d[i]) continue; let v = d[i];
+      if (x > 0) v = Math.min(v, d[i - 1] + a); if (y > 0) { v = Math.min(v, d[i - w] + a); if (x > 0) v = Math.min(v, d[i - w - 1] + b); if (x < w - 1) v = Math.min(v, d[i - w + 1] + b); } d[i] = v; }
+    for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; if (!d[i]) continue; let v = d[i];
+      if (x < w - 1) v = Math.min(v, d[i + 1] + a); if (y < h - 1) { v = Math.min(v, d[i + w] + a); if (x < w - 1) v = Math.min(v, d[i + w + 1] + b); if (x > 0) v = Math.min(v, d[i + w - 1] + b); } d[i] = v; }
+    const R0 = 40 * scale, H = new Float32Array(n);
+    let sL = 0, c = 0; for (let i = 0; i < n; i += 4) if (any[i] > 0.5) { sL += Math.log(S2[i] + 1e-3); c++; } const mL = c ? sL / c : 0;
+    const D = new Float32Array(n);
+    for (let i = 0; i < n; i++) { if (!d[i]) continue; const t = Math.min(1, d[i] / R0); D[i] = R0 * Math.sqrt(t * (2 - t)); H[i] = D[i] + 6 * scale * (Math.log(S2[i] + 1e-3) - mL); }
+    const Hd = blur(D, w, h, 6 * scale); // smooth dome only: used to bend the texture, never the noisy shading
+    const Hs = blur(H, w, h, 2 * scale), nx = new Float32Array(n), ny = new Float32Array(n), nz = new Float32Array(n).fill(1);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (any[i] < 0.02) continue;
+      const gx = (Hs[i + 1] - Hs[i - 1]) / 2, gy = (Hs[i + w] - Hs[i - w]) / 2, k = 1 / Math.sqrt(gx * gx + gy * gy + 1);
+      nx[i] = -gx * k; ny[i] = -gy * k; nz[i] = k; }
+    // light direction: least squares fit of large-scale shading to the normals
+    let A = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]], r = [0, 0, 0, 0];
+    for (let i = 0; i < n; i += 3) { if (any[i] < 0.9) continue; const v = [1, nx[i], ny[i], nz[i]], s = Math.log(S2[i] + 1e-3);
+      for (let p = 0; p < 4; p++) { r[p] += v[p] * s; for (let q = 0; q < 4; q++) A[p][q] += v[p] * v[q]; } }
+    const sol = solve4(A, r); let L = [sol[1], sol[2], sol[3]]; const ln = Math.hypot(...L) || 1; L = L.map(v => v / ln);
+    if (!isFinite(L[0]) || L[2] < 0.15) L = [-0.3, -0.5, 0.81];
+    // smooth slope of the dome for texture bending
+    const dx = new Float32Array(n), dy = new Float32Array(n);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; dx[i] = (Hd[i + 1] - Hd[i - 1]) / 2; dy[i] = (Hd[i + w] - Hd[i - w]) / 2; }
+    return { nx, ny, nz, light: L, Hd, dx, dy };
+  }
+  function solve4(A, b) { // gaussian elimination with a small ridge
+    const M = A.map((row, i) => [...row.map((v, j) => v + (i === j ? 1e-3 : 0)), b[i]]);
+    for (let i = 0; i < 4; i++) { let p = i; for (let k = i + 1; k < 4; k++) if (Math.abs(M[k][i]) > Math.abs(M[p][i])) p = k; [M[i], M[p]] = [M[p], M[i]];
+      for (let k = i + 1; k < 4; k++) { const f = M[k][i] / M[i][i]; for (let j = i; j < 5; j++) M[k][j] -= f * M[i][j]; } }
+    const x = [0, 0, 0, 0]; for (let i = 3; i >= 0; i--) { let s = M[i][4]; for (let j = i + 1; j < 4; j++) s -= M[i][j] * x[j]; x[i] = s / M[i][i]; }
+    return x;
   }
 
   /* label connected pieces of fabric (union-find on the solid part of the mask, then grow into the soft edge) */
@@ -196,17 +236,30 @@
       // bands
       const e = 0.012; // linear-light noise floor
       const light = sc.S2[i] / ref, form = (sc.S1[i] + e) / (sc.S2[i] + e), weave = (sc.Y[i] + e) / (sc.S1[i] + e);
-      let L = Math.pow(light, M.g) * form * Math.pow(weave, M.keep);
-      if (tx) { // bilinear sample of the tile
-        const fu = x / tp, fv = y / tp, u0 = Math.floor(fu), v0 = Math.floor(fv), du = fu - u0, dv = fv - v0;
+      // highlights on the original are partly reflected light (sheen), which does not scale with the fabric's colour.
+      // When the new colour is much lighter than the old one (amplification A > 1), compress what is above the base
+      // instead of multiplying it, so a dark velvet turned ivory does not become glossy plastic.
+      const A = lum(ar, ag, ab) / Math.max(1e-4, ref);
+      let sh0 = light * form;
+      if (A > 1.15 && sh0 > 1) { const k = Math.pow(A, -0.6); sh0 = 1 + (sh0 - 1) * k; }
+      const wv = A > 1.15 && weave > 1 ? 1 + (weave - 1) * Math.pow(A, -0.35) : weave;
+      let L = Math.pow(sh0 / form, M.g) * form * Math.pow(wv, M.keep);
+      const nz = sc.nz[i];
+      if (tx) { // bilinear sample of the tile; coordinates bend over the rounded surface (foreshortening)
+        // gentle foreshortening: the texture compresses where the dome slopes away (offset grows with height × slope)
+        const fu = (x + 0.35 * sc.Hd[i] * sc.dx[i]) / tp, fv = (y + 0.35 * sc.Hd[i] * sc.dy[i]) / tp, u0 = Math.floor(fu), v0 = Math.floor(fv), du = fu - u0, dv = fv - v0;
         const a0 = (v0 & 511) * TS, a1 = ((v0 + 1) & 511) * TS, c0 = u0 & 511, c1 = (u0 + 1) & 511;
         const tv = (tx[a0 + c0] * (1 - du) + tx[a0 + c1] * du) * (1 - dv) + (tx[a1 + c0] * (1 - du) + tx[a1 + c1] * du) * dv;
-        L *= Math.exp(M.amp * tv);
+        L *= Math.exp(M.amp * tv * (0.45 + 0.55 * nz)); // texture contrast drops where the surface turns away
       }
       // saturation around the target's luminance
       const ly = lum(ar, ag, ab);
       if (M.sat !== 1) { ar = ly + (ar - ly) * M.sat; ag = ly + (ag - ly) * M.sat; ab = ly + (ab - ly) * M.sat; }
+      if (M.rim) { const g = 1 - nz; L *= (1 - 0.18 * M.rim) + M.rim * 0.75 * g * g * (M.nap ? 1 + 0.35 * sc.ny[i] : 1); }
       let rr = ar * L, gg = ag * L, bb = ab * L;
+      if (M.phong) { const l = sc.light, hx = l[0], hy = l[1], hz = l[2] + 1, hn = Math.hypot(hx, hy, hz);
+        const nh = Math.max(0, (sc.nx[i] * hx + sc.ny[i] * hy + nz * hz) / hn), s = M.phong * Math.pow(nh, M.shin) * Math.min(1.5, light);
+        rr += s * 0.9; gg += s * 0.9; bb += s * 0.9; }
       const hl = Math.max(0, light - 0.92);
       if (M.sheen) { const s = M.sheen * Math.min(1, hl * 1.6) * (0.35 + ly); rr += s * (0.6 * ar + 0.4 * ly); gg += s * (0.6 * ag + 0.4 * ly); bb += s * (0.6 * ab + 0.4 * ly); }
       if (M.spec) { const k = Math.min(1, Math.max(0, (light - 1.08) * 2.2) + Math.max(0, form - 1.03) * 5), s = 0.22 * M.spec * k * k * k * (0.4 + ly); rr += s * 0.55; gg += s * 0.55; bb += s * 0.55; }

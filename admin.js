@@ -191,7 +191,7 @@ function editor(p) {
     </form>`);
   $(".box", m).classList.add("lg");
   const drawImgs = () => {
-    $("#ims", m).innerHTML = d.images.map((im, i) => `<div class="im"><img src="${esc(C.img(im.url, 300))}" alt="">${i === 0 ? '<span class="chip gold first">رئيسية</span>' : ""}${im.mask ? '<span class="chip dark" style="position:absolute;top:4px;inset-inline-end:4px">🎨 جاهزة</span>' : ""}<div class="c">
+    $("#ims", m).innerHTML = d.images.map((im, i) => `<div class="im"><img src="${esc(C.img(im.url, 300))}" alt="">${i === 0 ? '<span class="chip gold first">رئيسية</span>' : ""}${im.mask ? '<span class="chip dark" style="position:absolute;top:4px;inset-inline-end:4px">🎨 جاهزة</span>' : im.fxr ? `<span class="chip" title="${esc(im.fxr)}" style="position:absolute;top:4px;inset-inline-end:4px;background:#a3302f;color:#fff">✕ ${esc(im.fxr.slice(0, 26))}</span>` : ""}<div class="c">
       <button type="button" data-l="${i}" aria-label="تقديم">→</button><button type="button" data-k="${i}" aria-label="تحديد القماش" title="تحديد مناطق القماش">🎨</button><button type="button" data-r="${i}" aria-label="تأخير">←</button><button type="button" data-x="${i}" aria-label="حذف">✕</button></div></div>`).join("") || '<div class="muted">لا توجد صور بعد</div>';
   };
   drawImgs();

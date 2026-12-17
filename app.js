@@ -314,7 +314,7 @@ function product(r) {
         <h3 class="mh">طبّق على</h3><div class="chipr" id="zones"><button type="button" data-z="all" class="on">كل القماش</button><button type="button" data-z="pick">قطعة أختارها من الصورة</button></div>
         <p class="cnote" id="cnote" aria-live="polite"></p>
         <button class="btn line wide" type="button" id="reset" hidden>رجّع الصورة الأصلية</button></div>`
-      : `<div class="blk"><h2>${O.colorsTitle}</h2><p class="sub">${sec === "bedroom" ? O.colorsSub : "تغيير اللون في الصورة غير متوفر لهذا التصميم. اختر اللون اللي يعجبك ويوصلنا مع طلبك."}</p>
+      : `<div class="blk"><h2>${O.colorsTitle}</h2><p class="sub">${sec === "bedroom" ? O.colorsSub : `تغيير اللون في الصورة غير متوفر لهذا التصميم${(imgs.find(i => i.fxr) || {}).fxr ? " (" + esc(imgs.find(i => i.fxr).fxr) + ")" : ""}. اختر اللون اللي يعجبك ويوصلنا مع طلبك.`}</p>
         <div class="sws" id="sws">${O.colors.map(([n, h]) => `<button class="sw" type="button" data-hex="${h}" data-n="${esc(n)}"><i style="background:${h}"></i>${esc(n)}</button>`).join("")}</div><p class="cnote" id="cnote" aria-live="polite"></p></div>
       <div class="blk"><h2>${O.typesTitle}</h2><div class="chipr" id="types">${(O.types || O.mats.slice(1).map(m => m[1])).map(t => `<button type="button">${esc(t)}</button>`).join("")}</div></div>`}
       ${O.extra ? `<div class="blk"><h2>${O.extraTitle}</h2><div class="chipr" id="extra">${O.extra.map(t => `<button type="button">${esc(t)}</button>`).join("")}</div></div>` : ""}
@@ -521,9 +521,21 @@ function snapshot() {
   const s = Math.min(1, 1000 / w0), cv = document.createElement("canvas"); cv.width = Math.round(w0 * s); cv.height = Math.round(h0 * s);
   try { cv.getContext("2d").drawImage(src, 0, 0, cv.width, cv.height); return cv.toDataURL("image/jpeg", 0.8); } catch (e) { return null; }
 }
-function pick() {
+/* full-resolution final image: the preview is rendered small for speed; the image that is sent is rendered again at full size */
+async function hqSnapshot() {
+  const i = V.idx - V.nv, im = V.imgs[i]; if (!active() || !im || !im.mask) return null;
+  const cb = u => u + (u.includes("?") ? "&" : "?") + "cors=1";
+  try {
+    const sc = await FX.scene(cb(C.img(im.url, 2400)), cb(im.mask), 2400);
+    const cv = document.createElement("canvas"); cv.width = sc.w; cv.height = sc.h;
+    cv.getContext("2d").putImageData(FX.render(sc, { hex: V.color && V.color.hex, mat: V.mat, zone: V.zone, pieces: V.picking ? V.pieces : null }), 0, 0);
+    return cv.toDataURL("image/jpeg", 0.9);
+  } catch (e) { console.error(e); return null; }
+}
+async function pick() {
   if (!V) return;
-  const img = snapshot();
+  if (active()) C.toast("نجهّز الصورة بدقة عالية…");
+  const img = (active() && await hqSnapshot()) || snapshot();
   const extra = [V.color && `${V.sec === "bedroom" ? "التشطيب" : "اللون"}: ${V.color.n}`, (matName() || V.type) && `${V.sec === "bedroom" ? "الأبواب" : "القماش"}: ${matName() || V.type}`, V.extra && `الشفافية: ${V.extra}`, V.picking && V.pieces && V.pieces.size && "على قطع محددة من الصورة"].filter(Boolean);
   const text = [`السلام عليكم، أبي هذا التصميم من أرجوان هوم:`, `${V.p.name}، رقم ${V.p.code}`, ...extra, `${baseUrl()}#/p/${encodeURIComponent(V.p.code)}`].join("\n");
   (async () => {
