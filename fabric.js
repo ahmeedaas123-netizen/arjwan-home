@@ -116,7 +116,7 @@
     boucle:   { keep: 0.08, amp: 1, px: 84, g: 0.9, sheen: 0, spec: 0, sat: 0.88 },
     chenille: { keep: 0.12, amp: 0.5, px: 120, g: 1.08, sheen: 0.22, spec: 0, sat: 1.02 },
     velvet:   { keep: 0.1, amp: 1, px: 320, g: 1.45, sheen: 0.55, spec: 0, sat: 1.12 },
-    leather:  { keep: 0.03, amp: 1.6, px: 170, g: 1.35, sheen: 0, spec: 1.8, sat: 0.95 },
+    leather:  { keep: 0.05, amp: 1.4, px: 170, g: 1.18, sheen: 0, spec: 1.1, sat: 0.95 },
     suede:    { keep: 0.06, amp: 1.6, px: 260, g: 0.82, sheen: 0.1, spec: 0, sat: 0.85 }
   };
 

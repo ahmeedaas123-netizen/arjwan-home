@@ -311,7 +311,7 @@ function product(r) {
       ${masked && sec !== "bedroom" ? `<div class="blk tryon"><h2>${O.colorsTitle}</h2><p class="sub">${O.colorsSub}</p>
         <div class="sws" id="sws">${O.colors.map(([n, h]) => `<button class="sw" type="button" data-hex="${h}" data-n="${esc(n)}"><i style="background:${h}"></i>${esc(n)}</button>`).join("")}</div>
         <h3 class="mh">${O.typesTitle}</h3><div class="chipr" id="mats">${O.mats.map(([k, n]) => `<button type="button" data-m="${k}" class="${k === "original" ? "on" : ""}">${esc(n)}</button>`).join("")}</div>
-        <h3 class="mh">طبّق على</h3><div class="chipr" id="zones"><button type="button" data-z="all" class="on">كل القماش</button>${sec === "sofa" ? `<button type="button" data-z="cushions">الوسائد فقط</button>` : ""}<button type="button" data-z="pick">قطعة أختارها من الصورة</button></div>
+        <h3 class="mh">طبّق على</h3><div class="chipr" id="zones"><button type="button" data-z="all" class="on">كل القماش</button><button type="button" data-z="pick">قطعة أختارها من الصورة</button></div>
         <p class="cnote" id="cnote" aria-live="polite"></p>
         <button class="btn line wide" type="button" id="reset" hidden>رجّع الصورة الأصلية</button></div>`
       : `<div class="blk"><h2>${O.colorsTitle}</h2><p class="sub">${sec === "bedroom" ? O.colorsSub : "اختر اللون اللي يعجبك ونجهّز لك عيّنة القماش."}</p>
