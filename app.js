@@ -32,7 +32,8 @@ const settleImgs = root => (root || document).querySelectorAll(".im img").forEac
 /* ---------- sections ---------- */
 const SECS = {
   sofa: { name: "الكنب والجلسات", intro: "أطقم ومجالس وزوايا وجلسات، مودرن وكلاسيك. كل تصميم نفصّله على مقاس مساحتك.", key: "sofa_cover_url" },
-  bedroom: { name: "غرف النوم والخزائن", intro: "غرف نوم متكاملة وخزائن ودواليب تُصمَّم على مقاس جدارك.", key: "bedroom_cover_url" }
+  bedroom: { name: "غرف النوم والخزائن", intro: "غرف نوم متكاملة وخزائن ودواليب تُصمَّم على مقاس جدارك.", key: "bedroom_cover_url" },
+  curtain: { name: "الستائر", intro: "ستائر مودرن وكلاسيك وويفي، تُفصَّل على مقاس نوافذك وجدرانك بالقماش اللي تختاره.", key: "curtain_cover_url" }
 };
 const other = s => s === "sofa" ? "bedroom" : "sofa";
 const secOfCat = c => (c && c.section) || "sofa";
@@ -41,12 +42,14 @@ const secProds = sec => S.prods.filter(p => secOfProd(p) === sec);
 const secCats = sec => S.cats.filter(c => secOfCat(c) === sec && S.prods.some(p => p.category_id === c.id));
 function secCover(sec) {
   if (S.settings[SECS[sec].key]) return S.settings[SECS[sec].key];
-  if (sec === "bedroom") { const own = secProds("bedroom").find(p => p.source === "own"); return firstImg(own) || firstImg(secProds("bedroom")[0]) || "https://images.unsplash.com/photo-1633505650701-6104c4fc72c2"; }
+  if (sec !== "sofa") { const own = secProds(sec).find(p => p.source === "own"); return firstImg(own) || firstImg(secProds(sec)[0]) || "https://images.unsplash.com/photo-1633505650701-6104c4fc72c2"; }
+  if (false) { const own = secProds("bedroom").find(p => p.source === "own"); return firstImg(own) || firstImg(secProds("bedroom")[0]) || "https://images.unsplash.com/photo-1633505650701-6104c4fc72c2"; }
   return firstImg(byCode("AR-049")) || firstImg(S.prods.find(p => p.featured && p.source === "own")) || firstImg(S.prods[0]);
 }
 /* plain-language details: show what the admin entered, otherwise what is true for every made-to-order piece */
 function specs(p) {
-  const bed = secOfProd(p) === "bedroom", cat = catOf(p);
+  const sc = secOfProd(p), bed = sc === "bedroom", cat = catOf(p);
+  if (sc === "curtain") return [["النوع", cat ? cat.name : ""], ["اللون في الصورة", p.tone || ""], ["القماش", p.fabric || "تختاره من مكتبة أقمشة الستائر في المعرض"], ["الخامات والتفاصيل", p.materials || ""], ["المقاس", p.sizes || "تُفصَّل على مقاس النافذة أو الجدار"]].filter(r => r[1]);
   return [
     ["النوع", cat ? cat.name : ""],
     ["اللون في الصورة", p.tone || ""],
@@ -135,7 +138,7 @@ function home() {
     <div class="cap"><div class="wrap"><h1>${esc(S.settings.tagline || "مساحتك تستاهل قطعة تُفصَّل لها")}</h1>
       <p>تصفّح تصاميم أرجوان هوم، واختر اللي يعجبك، ونفصّله لك بالمقاس والقماش واللون.</p>
       <a class="btn light" href="#doors" id="toDoors">ابدأ التصفّح</a></div></div></section>
-  <section class="doors" id="doors">${door("sofa")}${door("bedroom")}</section>
+  <section class="doors" id="doors">${door("sofa")}${door("bedroom")}${door("curtain")}</section>
   ${feat.length ? `<section class="feat"><div class="wrap head"><div><h2>مختارات من المعرض</h2><p>تصاميم نفّذناها ونحبها</p></div></div>
     <div class="strip">${feat.map(p => card(p, true)).join("")}</div></section>` : ""}
   <section class="about" id="about"><div class="wrap"><div class="in">
