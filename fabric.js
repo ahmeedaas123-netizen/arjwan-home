@@ -137,7 +137,17 @@
     }
     const lab = pieces(R, G, B, w, h, cl);
     const shape = surface(any, S2, w, h, scale);
-    return { w, h, base, R, G, B, Y, S1, S2, ref, box: [x0, y0, x1, y1], scale, canvas: cv, lab: lab.lab, nPieces: lab.n, rref, ...shape };
+    // how bright the fabric gets in this photo: the knee is where ordinary lighting ends and sheen / reflections
+    // begin. It is read from the photo itself (90th percentile of the large-scale shading), not a fixed number.
+    // sat0: the fabric's own saturation. Reflections are white, so where a coloured fabric loses saturation as it
+    // brightens, that part of the brightness is reflection; on a neutral fabric the two can't be told apart.
+    const ls = [], ss = [];
+    for (let i = 0, o = 0; i < n; i += 3, o += 12) { const mm = Math.min(1, R[i] + G[i]); if (mm < 0.6 || B[i] > R[i]) continue;
+      ls.push(S2[i] / rref[i]); const r = lin[base.data[o]], g = lin[base.data[o + 1]], b = lin[base.data[o + 2]], mx = Math.max(r, g, b); ss.push(mx > 1e-3 ? (mx - Math.min(r, g, b)) / mx : 0); }
+    ls.sort((a, b) => a - b); ss.sort((a, b) => a - b);
+    const q = (v, p) => v.length ? v[Math.min(v.length - 1, (v.length * p) | 0)] : 1;
+    const knee = Math.min(1.6, Math.max(1.12, q(ls, 0.9))), sat0 = q(ss, 0.5);
+    return { w, h, base, R, G, B, Y, S1, S2, ref, box: [x0, y0, x1, y1], scale, canvas: cv, lab: lab.lab, nPieces: lab.n, rref, knee, sat0, ...shape };
   }
 
   /* surface shape from a single photo:
@@ -240,7 +250,18 @@
       // When the new colour is much lighter than the old one (amplification A > 1), compress what is above the base
       // instead of multiplying it, so a dark velvet turned ivory does not become glossy plastic.
       const A = lum(ar, ag, ab) / Math.max(1e-4, ref);
-      let sh0 = light * form;
+      // diffuse light and reflections, separated. Up to the knee the brightening is room light and is multiplied
+      // with the new colour. Above it, only a quarter carries on as light; the rest is treated as reflection.
+      const knee = sc.knee, over = light > knee ? light - knee : 0;
+      let ld = light > knee ? knee + over * 0.25 : light;
+      // reflection share of the excess: how much the original loses saturation there (white light on coloured cloth)
+      let sf = 0.3;
+      if (over > 0 && sc.sat0 > 0.1) { const r = lin[src[o]], g = lin[src[o + 1]], b = lin[src[o + 2]], mx = Math.max(r, g, b);
+        const sp = mx > 1e-3 ? (mx - Math.min(r, g, b)) / mx : 0; sf = Math.min(1, Math.max(0, 1 - sp / sc.sat0)); }
+      // added as light of its own (not tinted by the new colour), and never so strong that the highlight stands out
+      // more against the new colour than it did against the old one
+      const tl = lum(ar, ag, ab), specAbs = Math.min(over * 0.75 * sf * ref, Math.max(0, (light - ld)) * tl);
+      let sh0 = ld * (form > 1 ? 1 + (form - 1) * 0.8 : form);
       if (A > 1.15 && sh0 > 1) { const k = Math.pow(A, -0.6); sh0 = 1 + (sh0 - 1) * k; }
       const wv = A > 1.15 && weave > 1 ? 1 + (weave - 1) * Math.pow(A, -0.35) : weave;
       let L = Math.pow(sh0 / form, M.g) * form * Math.pow(wv, M.keep);
@@ -256,7 +277,9 @@
       const ly = lum(ar, ag, ab);
       if (M.sat !== 1) { ar = ly + (ar - ly) * M.sat; ag = ly + (ag - ly) * M.sat; ab = ly + (ab - ly) * M.sat; }
       if (M.rim) { const g = 1 - nz; L *= (1 - 0.18 * M.rim) + M.rim * 0.75 * g * g * (M.nap ? 1 + 0.35 * sc.ny[i] : 1); }
-      let rr = ar * L, gg = ag * L, bb = ab * L;
+      // dark colours: keep the folds readable instead of letting shadows sink into flat black
+      if (tl < 0.05 && L < 1) L = Math.pow(L, 0.82);
+      let rr = ar * L + specAbs, gg = ag * L + specAbs, bb = ab * L + specAbs;
       if (M.phong) { const l = sc.light, hx = l[0], hy = l[1], hz = l[2] + 1, hn = Math.hypot(hx, hy, hz);
         const nh = Math.max(0, (sc.nx[i] * hx + sc.ny[i] * hy + nz * hz) / hn), s = M.phong * Math.pow(nh, M.shin) * Math.min(1.5, light);
         rr += s * 0.9; gg += s * 0.9; bb += s * 0.9; }
