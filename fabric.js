@@ -127,7 +127,11 @@
           C = C.map((c, k) => { const s = [0, 0, 0]; let m = 0; for (let j = 0; j < F.length; j++) if (asg[j] === k) { s[0] += F[j][0]; s[1] += F[j][1]; s[2] += F[j][2]; m++; } return m ? s.map(v => v / m) : c; });
         }
         // merge groups that are really the same fabric (centres closer than a clear colour difference)
-        for (let a = 0; a < C.length; a++) for (let b = C.length - 1; b > a; b--) if (d2(C[a], C[b]) < 0.05) { for (let j = 0; j < F.length; j++) if (asg[j] === b) asg[j] = a; else if (asg[j] > b) asg[j]--; C.splice(b, 1); }
+        // near-neutral groups (white, cream, grey) differ only by the tint of the light falling on them: one fabric
+        // (lit areas warm, shade lit by the sky cooler: the two differ along the warm-cool axis r-up/b-down)
+        const neutral = c => Math.hypot(c[0] - 1, c[1] - 1) < 0.3;
+        const lightOnly = (p, q) => { const dr = p[0] - q[0], db = p[1] - q[1]; return Math.abs(dr + db) / Math.SQRT2 < 0.07; };
+        for (let a = 0; a < C.length; a++) for (let b = C.length - 1; b > a; b--) if (d2(C[a], C[b]) < 0.05 || (lightOnly(C[a], C[b]) && (neutral(C[a]) && neutral(C[b]) || Math.hypot(C[a][0] - C[b][0], C[a][1] - C[b][1]) < 0.45))) { for (let j = 0; j < F.length; j++) if (asg[j] === b) asg[j] = a; else if (asg[j] > b) asg[j]--; C.splice(b, 1); }
         const meds = C.map((_, k) => { const v = []; for (let j = 0; j < F.length; j++) if (asg[j] === k) v.push(S2[idx[j]]); v.sort((a, b) => a - b); return v.length > 30 ? v[v.length >> 1] : ref.R; });
         const raw = new Float32Array(n);
         for (let i = 0; i < n; i++) { if (any[i] < 0.004) continue; const ft = feat(i); let b = 0, bd = 1e9; C.forEach((c, k) => { const d = d2(ft, c); if (d < bd) { bd = d; b = k; } }); raw[i] = Math.log(meds[b]); cl[i] = b; }
@@ -147,7 +151,19 @@
     ls.sort((a, b) => a - b); ss.sort((a, b) => a - b);
     const q = (v, p) => v.length ? v[Math.min(v.length - 1, (v.length * p) | 0)] : 1;
     const knee = Math.min(1.6, Math.max(1.12, q(ls, 0.9))), sat0 = q(ss, 0.5);
-    return { w, h, base, R, G, B, Y, S1, S2, ref, box: [x0, y0, x1, y1], scale, canvas: cv, lab: lab.lab, nPieces: lab.n, rref, knee, sat0, ...shape };
+    // the fabric's average colour direction (chromaticity). Each pixel's deviation from it is the photo's own colour
+    // variation: warm light near a lamp, cool light from a window, the tones of the yarn. The new colour keeps it.
+    let cr = 0, cg = 0, cb = 0, cn = 0;
+    for (let i = 0, o = 0; i < n; i += 3, o += 12) { const mm = Math.min(1, R[i] + G[i]); if (mm < 0.6 || B[i] > R[i]) continue;
+      const r = lin[base.data[o]], g = lin[base.data[o + 1]], b = lin[base.data[o + 2]], s3 = r + g + b; if (s3 < 0.02) continue; cr += r / s3; cg += g / s3; cb += b / s3; cn++; }
+    const chroma0 = cn ? [cr / cn, cg / cn, cb / cn] : [1 / 3, 1 / 3, 1 / 3];
+    // local average colour direction of the fabric around each pixel (wide, mask-normalised blur): the deviation from
+    // it is fine variation only — yarn tones, light falling across a cushion — never the colour of another fabric
+    const fr = new Float32Array(n), fg = new Float32Array(n), fb = new Float32Array(n), fw = new Float32Array(n);
+    for (let i = 0, o = 0; i < n; i++, o += 4) { const mm = Math.min(1, R[i] + G[i]); const r = lin[base.data[o]], g = lin[base.data[o + 1]], b = lin[base.data[o + 2]], s3 = r + g + b;
+      if (mm < 0.5 || s3 < 0.02) continue; fw[i] = 1; fr[i] = r / s3; fg[i] = g / s3; fb[i] = b / s3; }
+    const chR = mblur(fr, fw, w, h, 18 * scale), chG = mblur(fg, fw, w, h, 18 * scale), chB = mblur(fb, fw, w, h, 18 * scale);
+    return { w, h, base, R, G, B, Y, S1, S2, ref, box: [x0, y0, x1, y1], scale, canvas: cv, lab: lab.lab, nPieces: lab.n, rref, knee, sat0, chroma0, chR, chG, chB, ...shape };
   }
 
   /* surface shape from a single photo:
@@ -263,7 +279,7 @@
       const tl = lum(ar, ag, ab), specAbs = Math.min(over * 0.75 * sf * ref, Math.max(0, (light - ld)) * tl);
       let sh0 = ld * (form > 1 ? 1 + (form - 1) * 0.8 : form);
       if (A > 1.15 && sh0 > 1) { const k = Math.pow(A, -0.6); sh0 = 1 + (sh0 - 1) * k; }
-      const wv = A > 1.15 && weave > 1 ? 1 + (weave - 1) * Math.pow(A, -0.35) : weave;
+      const wv = A > 1.15 ? (weave > 1 ? 1 + (weave - 1) * Math.pow(A, -0.35) : 1 - (1 - weave) * Math.pow(A, -0.3)) : weave;
       let L = Math.pow(sh0 / form, M.g) * form * Math.pow(wv, M.keep);
       const nz = sc.nz[i];
       if (tx) { // bilinear sample of the tile; coordinates bend over the rounded surface (foreshortening)
@@ -272,6 +288,13 @@
         const a0 = (v0 & 511) * TS, a1 = ((v0 + 1) & 511) * TS, c0 = u0 & 511, c1 = (u0 + 1) & 511;
         const tv = (tx[a0 + c0] * (1 - du) + tx[a0 + c1] * du) * (1 - dv) + (tx[a1 + c0] * (1 - du) + tx[a1 + c1] * du) * dv;
         L *= Math.exp(M.amp * tv * (0.45 + 0.55 * nz)); // texture contrast drops where the surface turns away
+      }
+      if (tgt) { // carry the photo's colour variation over to the new colour (a fraction: big shifts are the old dye)
+        const r = lin[src[o]], g = lin[src[o + 1]], b = lin[src[o + 2]], s3 = r + g + b;
+        if (s3 > 0.02 && sc.chR[i] > 0) { const k = 0.5, cl = v => Math.min(1.14, Math.max(0.88, v));
+          const dr = cl(r / s3 / sc.chR[i]), dg = cl(g / s3 / sc.chG[i]), db = cl(b / s3 / sc.chB[i]);
+          let nr = ar * Math.pow(dr, k), ng = ag * Math.pow(dg, k), nb = ab * Math.pow(db, k);
+          const f = lum(ar, ag, ab) / Math.max(1e-5, lum(nr, ng, nb)); ar = nr * f; ag = ng * f; ab = nb * f; } // keep brightness
       }
       // saturation around the target's luminance
       const ly = lum(ar, ag, ab);
