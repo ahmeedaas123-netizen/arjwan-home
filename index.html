@@ -68,7 +68,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=26"></script>
-<script src="fabric.js?v=28"></script>
+<script>/* colour engine: new one by default; ?engine=v6 loads the previous one (kept for comparison / rollback) */
+document.write('<script src="' + (/[?&]engine=v6/.test(location.search) ? 'fabric_v6.js?v=28' : 'fabric.js?v=29') + '"><\/script>');</script>
 <script src="wood.js?v=1"></script>
 <script src="app.js?v=30"></script>
 </body>
