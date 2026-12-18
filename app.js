@@ -65,8 +65,12 @@ const famsOf = p => { const t = (p.tone || "") + " " + (p.name || ""); return FA
 /* what the customer can choose on each design */
 const OPT = {
   sofa: {
-    colorsTitle: "جرّب لون القماش", colorsSub: "اختر لون ويتغيّر لون الكنب في الصورة.",
-    colors: [["عاجي", "#ebe4d6"], ["رملي", "#c9b291"], ["تُربي", "#a08d79"], ["رمادي فاتح", "#b8b4ae"], ["فحمي", "#4b4846"], ["زيتي", "#6a6a45"], ["كحلي", "#2c3958"], ["عنابي", "#6d2a35"], ["أرجواني", "#5a3550"]],
+    colorsTitle: "جرّب لون القماش", colorsSub: "اختر لون ويتغيّر الكنب في الصورة، ونوع القماش يبقى مثل ما هو.",
+    groups: [["فاتحة", [["أوف وايت", "#ECE8DF"], ["كريمي", "#E4D8C1"], ["بيج فاتح", "#D6C6AB"], ["بيج رملي", "#C1AB89"], ["جريج", "#A59D90"]]],
+      ["رمادي وأسود", [["رمادي فاتح", "#C2C0BB"], ["رمادي متوسط", "#8E8B87"], ["رمادي فحمي", "#4A4846"], ["أسود", "#232221"]]],
+      ["بنّي", [["كراميل", "#B27A44"], ["بني جملي", "#A3825A"], ["بني موكا", "#7A5C49"], ["بني شوكولاتة", "#4E3527"]]],
+      ["أخضر وأزرق", [["أخضر سيج", "#9CA38A"], ["أخضر زيتوني", "#6A6A41"], ["أخضر داكن", "#2F4A3B"], ["أزرق رمادي", "#6D7E8E"], ["كحلي", "#253248"]]]],
+    get colors() { return this.groups.flatMap(g => g[1]); },
     typesTitle: "نوع القماش", mats: [["original", "الأصلي"], ["linen", "كتان"], ["cotton", "قطن"], ["velvet", "مخمل"], ["boucle", "بوكليه"], ["chenille", "شنيل"], ["leather", "جلد"], ["suede", "شامواه"]]
   },
   curtain: {
@@ -131,6 +135,7 @@ function parse() {
 }
 let lastKey = "", curSec = "";
 function render(refresh) {
+  if (window.__unmini) { window.__unmini(); window.__unmini = null; }
   if (!S.loaded) return;
   let r = parse();
   // old links keep working
@@ -309,8 +314,7 @@ function product(r) {
       ${p.description ? `<p class="ds">${esc(p.description)}</p>` : ""}
       ${(p.highlights || []).length ? `<ul class="hl">${p.highlights.map(h => `<li>${esc(h)}</li>`).join("")}</ul>` : ""}
       ${masked && sec === "bedroom" ? woodBlock(imgs) + `<div class="blk"><h2>${O.typesTitle}</h2><div class="chipr" id="types">${(O.types || []).map(t => `<button type="button">${esc(t)}</button>`).join("")}</div></div>` : masked ? `<div class="blk tryon"><h2>${O.colorsTitle}</h2><p class="sub">${O.colorsSub}</p>
-        <div class="sws" id="sws">${O.colors.map(([n, h]) => `<button class="sw" type="button" data-hex="${h}" data-n="${esc(n)}"><i style="background:${h}"></i>${esc(n)}</button>`).join("")}</div>
-        <h3 class="mh">${O.typesTitle}</h3><div class="chipr" id="mats">${O.mats.map(([k, n]) => `<button type="button" data-m="${k}" class="${k === "original" ? "on" : ""}">${esc(n)}</button>`).join("")}</div>
+        <div id="sws">${swGroups(O)}</div>
         <h3 class="mh">طبّق على</h3><div class="chipr" id="zones"><button type="button" data-z="all" class="on">كل القماش</button><button type="button" data-z="pick">قطعة أختارها من الصورة</button></div>
         <p class="cnote" id="cnote" aria-live="polite"></p>
         <button class="btn line wide" type="button" id="reset" hidden>رجّع الصورة الأصلية</button></div>`
@@ -329,13 +333,21 @@ function product(r) {
     ${rel.length ? `<section class="rel"><div class="shead"><h2>تصاميم مشابهة</h2>${cat ? `<a class="lnk" href="#/s/${sec}?cat=${encodeURIComponent(cat.slug)}">عرض الكل${I.arr}</a>` : ""}</div><div class="strip">${rel.map(sc).join("")}</div></section>` : ""}
   </div>`;
   $("#abarB").innerHTML = `${I.wa}اطلب هذا التصميم على واتساب`;
-  if (masked && "IntersectionObserver" in window) {
-    const mini = document.createElement("button"); mini.id = "mini"; mini.type = "button"; mini.className = "mini"; mini.setAttribute("aria-label", "شوف الصورة كاملة");
-    mini.innerHTML = `<canvas></canvas><span>المعاينة</span>`; app.querySelector(".pg").appendChild(mini);
+  if (masked) {
+    const mini = document.createElement("button"); mini.id = "mini"; mini.type = "button"; mini.className = "mini"; mini.setAttribute("aria-label", "ارجع للصورة");
+    mini.innerHTML = `<canvas></canvas>`; app.querySelector(".pg").appendChild(mini);
     mini.onclick = () => window.scrollTo({ top: 0, behavior: RM.matches ? "auto" : "smooth" });
-    let galVis = true, ctlVis = false; const sync = () => mini.classList.toggle("show", !galVis && ctlVis && matchMedia("(max-width:899px)").matches);
-    new IntersectionObserver(es => { galVis = es[0].isIntersecting; sync(); }, { threshold: 0.15 }).observe($("#stage"));
-    new IntersectionObserver(es => { ctlVis = es[0].isIntersecting; sync(); if (ctlVis) updMini(); }, { threshold: 0 }).observe(app.querySelector(".tryon"));
+    const stage = $("#stage"), ctl = app.querySelector(".tryon"), mq = matchMedia("(max-width:899px)");
+    let raf = 0, shown = false;
+    const sync = () => { raf = 0; if (!mini.isConnected) return;
+      const hdr = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hdr")) || 64, ph = mini.offsetHeight || innerHeight * 0.36;
+      const st = stage.getBoundingClientRect(), c = ctl.getBoundingClientRect();
+      // the photo has scrolled away, and the colour block is on screen below the preview
+      const on = mq.matches && st.bottom < hdr + ph * 0.85 && c.top < innerHeight - 40 && c.bottom > hdr + ph + 90;
+      if (on !== shown) { shown = on; mini.classList.toggle("show", on); if (on) updMini(); } };
+    const tick = () => { if (!raf) raf = requestAnimationFrame(sync); };
+    addEventListener("scroll", tick, { passive: true }); addEventListener("resize", tick);
+    window.__unmini = () => { removeEventListener("scroll", tick); removeEventListener("resize", tick); };
   }
 
   // gallery
@@ -410,6 +422,7 @@ function updMini() {
   const src = slide.classList.contains("colored") ? slide.querySelector("canvas") : slide.querySelector("img"); if (!src) return;
   const cv = box.querySelector("canvas"), w = src.width || src.naturalWidth, h = src.height || src.naturalHeight; if (!w) return;
   cv.width = Math.min(900, w); cv.height = Math.round(cv.width * h / w);
+  box.style.setProperty("--mh", Math.min(innerHeight * 0.38, innerWidth * h / w) + "px");
   try { cv.getContext("2d").drawImage(src, 0, 0, cv.width, cv.height); } catch (e) {}
 }
 function resetFabric() {
@@ -474,6 +487,9 @@ async function applyFabric(silent) {
   if (isW()) { note([V.wood && `الخشب: ${WD.WOODS[V.wood].ar}`, `التشطيب: ${FINN[V.finish]}`].filter(Boolean).join("، ") + ". المعاينة تقريبية، والعيّنة الحقيقية تشوفها في المعرض."); const c = $("#cmp"); if (c) c.hidden = false; return; }
   if (!V.picking) note([V.color && `اللون: ${V.color.n}`, matName() && `القماش: ${matName()}`].filter(Boolean).join("، ") + ". المعاينة تقريبية، والعيّنة الحقيقية تشوفها في المعرض.");
 }
+
+const swBtn = ([n, h]) => `<button class="sw" type="button" data-hex="${h}" data-n="${esc(n)}" aria-label="${esc(n)}"><i style="background:${h}"></i>${esc(n)}</button>`;
+const swGroups = O => O.groups ? O.groups.map(([g, cs]) => `<div class="cgrp"><h4>${esc(g)}</h4><div class="sws">${cs.map(swBtn).join("")}</div></div>`).join("") : `<div class="sws">${O.colors.map(swBtn).join("")}</div>`;
 
 /* wood finishes for wardrobes */
 const FINN = { matte: "مطفي", satin: "نصف لامع", gloss: "لامع" };

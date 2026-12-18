@@ -374,10 +374,10 @@ p{margin:0}
 .tryon #reset{margin-top:16px;min-height:46px}
 .gal.picking .slide{cursor:crosshair}
 .gal.picking::after{content:"اضغط على القطعة";position:absolute;top:12px;inset-inline-start:12px;z-index:3;padding:5px 12px;border-radius:30px;background:var(--plum);color:#f6efe9;font-size:13px;pointer-events:none}
-.mini{position:fixed;top:var(--hdr);inset-inline:0;z-index:45;height:30svh;padding:0;border:0;overflow:hidden;background:var(--sand);box-shadow:0 8px 20px rgba(20,16,13,.18);opacity:0;transform:translateY(-12px);pointer-events:none;transition:opacity .25s,transform .25s}
-.mini.show{opacity:1;transform:none;pointer-events:auto}
-.mini canvas{display:block;width:100%;height:100%;object-fit:cover}
-.mini span{position:absolute;bottom:8px;inset-inline-start:10px;padding:3px 10px;border-radius:20px;background:rgba(255,253,249,.92);font-size:12px;color:var(--char)}
+.mini{position:fixed;top:var(--hdr);inset-inline:0;z-index:45;height:var(--mh,36svh);padding:0;border:0;overflow:hidden;background:var(--sand);box-shadow:0 10px 24px rgba(20,16,13,.16);opacity:0;transform:translateY(-14px);pointer-events:none;transition:opacity .35s ease,transform .35s ease,visibility 0s linear .35s;visibility:hidden}
+.mini.show{opacity:1;transform:none;pointer-events:auto;visibility:visible;transition:opacity .35s ease,transform .35s ease}
+.mini canvas{display:block;width:100%;height:100%;object-fit:contain}
+@media (prefers-reduced-motion:reduce){.mini,.mini.show{transition:none;transform:none}}
 .pp .tools,.pp .hdr{z-index:50}
 .ctag i{width:10px;height:10px;border-radius:50%;background:conic-gradient(#b98aa6 0 33%,#c9b291 0 66%,#2c3958 0)}
 /* wood swatches: real grain samples */
@@ -390,3 +390,10 @@ p{margin:0}
 .wb.on span{box-shadow:0 0 0 2px var(--ivory,#f8f5ef),0 0 0 4px var(--plum,#4e2a3f)}
 .wb:focus-visible{outline:none}.wb:focus-visible span{box-shadow:0 0 0 2px var(--ivory,#f8f5ef),0 0 0 4px var(--char,#2b2724)}
 .wact{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.wact .btn{flex:1 1 140px}
+
+/* grouped fabric colours */
+.cgrp{margin-top:14px}.cgrp:first-child{margin-top:10px}
+.cgrp h4{margin:0 0 8px;font-size:12px;font-weight:500;color:var(--taupe)}
+.cgrp .sws{margin-top:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 6px}
+.cgrp .sw{width:auto;min-height:44px;min-width:0}
+@media (min-width:900px){.cgrp .sws{grid-template-columns:repeat(5,64px)}}
